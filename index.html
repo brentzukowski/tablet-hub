@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101626">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://tasks.googleapis.com https://api.open-meteo.com https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:">
+<title>Hub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div id="dim" aria-hidden="true"></div>
+
+<div class="shell">
+  <!-- Left: always-visible "glance" column -->
+  <aside class="glance">
+    <div class="greet" id="greet">Hello</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+
+    <div class="card next" id="nextCard">
+      <div class="label">Next up</div>
+      <div class="next-title" id="nextTitle">Nothing scheduled</div>
+      <div class="next-when" id="nextWhen"></div>
+    </div>
+
+    <div class="card weather" id="weatherCard">
+      <div class="w-now" id="wNow" hidden><span class="w-icon" id="wIcon"></span><span id="wTemp"></span></div>
+      <div class="w-desc" id="wDesc">Weather: set your location in Settings</div>
+      <div class="w-days" id="wDays"></div>
+    </div>
+
+    <div class="card glance-timers" id="glanceTimers" hidden>
+      <div class="label">Timers</div>
+      <ul id="glanceTimerList"></ul>
+    </div>
+
+    <div class="status-row">
+      <span id="battery" class="chip" hidden></span>
+      <span id="syncState" class="chip">Sample data</span>
+    </div>
+  </aside>
+
+  <!-- Right: swipeable pages -->
+  <main class="pages-wrap">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-page="0" role="tab">Today</button>
+      <button class="tab" data-page="1" role="tab">Home</button>
+      <button class="tab" data-page="2" role="tab">Notes</button>
+      <button class="tab" data-page="3" role="tab">Timers</button>
+      <button class="tab icon-btn" id="openSettings" aria-label="Settings">⚙</button>
+    </nav>
+
+    <div class="pages" id="pages">
+      <!-- Page 1: Today -->
+      <section class="page" id="pageToday">
+        <div class="card">
+          <div class="card-head"><h2>Calendar</h2><span class="muted" id="calRange">Next 7 days</span></div>
+          <ol class="agenda" id="agenda"></ol>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>To-dos</h2>
+            <select id="taskList" aria-label="Task list"></select>
+          </div>
+          <form class="add-row" id="addTaskForm">
+            <input id="newTask" placeholder="Add a to-do…" autocomplete="off">
+            <button class="btn" type="submit">Add</button>
+          </form>
+          <ul class="tasks" id="tasks"></ul>
+        </div>
+      </section>
+
+      <!-- Page 2: Home -->
+      <section class="page" id="pageHome">
+        <div class="card">
+          <div class="card-head"><h2>Lights</h2><span class="muted" id="hueNote">Opens the Hue app</span></div>
+          <div class="scenes" id="scenes"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Apps</h2><span class="muted">Change these in Settings</span></div>
+          <div class="launch" id="launch"></div>
+        </div>
+      </section>
+
+      <!-- Page 3: Notes -->
+      <section class="page" id="pageNotes">
+        <div class="card notes-card">
+          <div class="card-head">
+            <h2>Notes</h2>
+            <div class="row">
+              <button class="btn ghost" id="micBtn" type="button">🎤 Speak</button>
+              <span class="muted" id="notesState">Saved on tablet</span>
+            </div>
+          </div>
+          <textarea id="notes" placeholder="Type anything. It saves as you go."></textarea>
+        </div>
+      </section>
+
+      <!-- Page 4: Timers -->
+      <section class="page" id="pageTimers">
+        <div class="card">
+          <div class="card-head"><h2>Timers</h2><span class="muted">Tap a preset to start</span></div>
+          <div class="presets" id="presets"></div>
+          <ul class="timers" id="timers"></ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="dots" id="dots"></div>
+  </main>
+</div>
+
+<!-- Settings drawer -->
+<dialog id="settings">
+  <form method="dialog" class="settings-form" id="settingsForm">
+    <h2>Settings</h2>
+
+    <fieldset>
+      <legend>Your name</legend>
+      <input name="name" placeholder="Brent">
+    </fieldset>
+
+    <fieldset>
+      <legend>Google (live Calendar, Tasks, notes sync)</legend>
+      <label>OAuth client ID <input name="clientId" placeholder="xxxx.apps.googleusercontent.com"></label>
+      <div class="row">
+        <button class="btn" type="button" id="signIn">Sign in with Google</button>
+        <button class="btn ghost" type="button" id="signOut">Sign out</button>
+      </div>
+      <p class="muted small">The ID is public by design (it is not a password). It stays on this tablet.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Weather location</legend>
+      <div class="row">
+        <label>Latitude <input name="lat" inputmode="decimal" placeholder="42.73"></label>
+        <label>Longitude <input name="lon" inputmode="decimal" placeholder="-84.55"></label>
+      </div>
+      <div class="row">
+        <button class="btn ghost" type="button" id="useLocation">Use my location</button>
+        <label class="inline"><input type="radio" name="units" value="fahrenheit" checked> °F</label>
+        <label class="inline"><input type="radio" name="units" value="celsius"> °C</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Look</legend>
+      <label class="inline"><input type="checkbox" name="autoDim" checked> Dim the screen after 10 pm</label>
+      <label>Accent colour <input type="color" name="accent" value="#7cc4ff"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>App buttons (one per line: Label | emoji | Android package)</legend>
+      <textarea name="apps" rows="6"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Light scenes (one per line: Name | colour1 | colour2)</legend>
+      <textarea name="scenes" rows="5"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Timer presets (one per line: Name | minutes)</legend>
+      <textarea name="presets" rows="5"></textarea>
+    </fieldset>
+
+    <div class="row end">
+      <button class="btn ghost" value="cancel" type="submit">Close</button>
+      <button class="btn" value="save" type="submit" id="saveSettings">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
