@@ -195,7 +195,7 @@ async function signIn(silent = false) {
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: S.clientId, scope: SCOPES,
       callback: (resp) => {
-        if (resp.error) { toast('Sign-in failed: ' + resp.error); return; }
+        if (resp.error) { toast('Sign-in failed: ' + resp.error, 6000); return; }
         token = { access_token: resp.access_token, expires_at: Date.now() + resp.expires_in * 1000 };
         store.set('token', token); store.set('everSignedIn', true);
         toast('Signed in. Loading your data…'); refreshAll();
@@ -513,7 +513,11 @@ function initSettings() {
     const oldClient = S.clientId;
     for (const k of ['name', 'clientId', 'lat', 'lon', 'accent', 'apps', 'scenes', 'presets']) S[k] = f.elements[k].value.trim();
     S.autoDim = f.elements.autoDim.checked; S.units = f.elements.units.value;
+    S.clientId = S.clientId.replace(/\s+/g, ''); // drop stray spaces or line breaks from pasting
     store.set('settings', S);
+    if (S.clientId && !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(S.clientId)) {
+      toast('That client ID looks wrong. It should be numbers-letters.apps.googleusercontent.com', 7000);
+    }
     if (oldClient !== S.clientId) tokenClient = null;
     applyLook(); tickClock(); renderHome(); renderPresets(); loadWeather();
     toast('Saved');
