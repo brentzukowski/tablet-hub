@@ -3,149 +3,133 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F2EEE3">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://tasks.googleapis.com https://api.open-meteo.com https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:">
+<meta name="theme-color" content="#17181B">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://tasks.googleapis.com https://api.open-meteo.com https://accounts.google.com https://discovery.meethue.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:">
 <title>Hub</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preload" href="fonts/DelaGothicOne-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/InstrumentSans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="grain" aria-hidden="true"></div>
 <div id="dim" aria-hidden="true"></div>
 
 <!-- The stage is drawn at a fixed size (1280 wide lying down, 800 wide standing up) and scaled to fit the screen.
-     Each page has three layers: .art (the inks, with paper texture), then .ink (every word and button, kept clean). -->
+     It is one faceplate: a top band (date, day ruler, status), the pages, and the dock. Thin seams divide it, not cards. -->
 <div id="stage">
-  <main class="print">
-    <div class="pages" id="pages">
 
-      <!-- Page 1: Today -->
-      <section class="page" id="pageToday" aria-label="Today">
-        <div class="art" aria-hidden="true">
-          <div class="shape sun"></div>
-          <div class="shape hill"></div>
-          <div class="shape dome"></div>
-          <div id="marks"></div>
-          <div class="clock ghost" id="clockGhost"></div>
-          <div class="tex"></div>
-        </div>
-        <div class="ink">
-          <div class="clock" id="clock">--:--</div>
-          <div class="lead">
-            <div class="dayname" id="dayName"></div>
-            <div class="greet" id="greet"></div>
-            <div class="nextline" id="nextLine"></div>
-            <div class="wx" id="wxLine"></div>
-          </div>
-          <button type="button" class="edition" id="edition" aria-label="Check for new data now"></button>
-
-          <section class="today">
-            <h2><button type="button" id="openAgenda" aria-label="Today. Open the next 7 days">Today</button></h2>
-            <ol class="rows" id="todayRows"></ol>
-            <button type="button" class="more" id="todayMore" hidden></button>
-            <div class="later" id="laterLine" hidden></div>
-            <button type="button" class="notice" id="syncState" hidden></button>
-          </section>
-
-          <section class="todo">
-            <div class="head">
-              <h2><button type="button" id="openTasks" aria-label="To do. Open the whole list">To do</button></h2>
-              <button type="button" class="rbtn fill" id="addTaskBtn" aria-label="Add a to-do"></button>
-              <button type="button" class="more" id="todoMore" hidden></button>
-            </div>
-            <ul class="rows" id="todoRows"></ul>
-          </section>
-
-          <section class="home">
-            <h2>Home</h2>
-            <div class="pills" id="homeBtns"></div>
-            <p class="note" id="homeNote"></p>
-          </section>
-        </div>
-      </section>
-
-      <!-- Page 2: Notes -->
-      <section class="page" id="pageNotes" aria-label="Notes">
-        <div class="art" aria-hidden="true">
-          <div class="shape notepad"></div>
-          <div class="shape hill"></div>
-          <div class="title ghost">Notes</div>
-          <div class="tex"></div>
-        </div>
-        <div class="ink">
-          <h1 class="title">Notes</h1>
-          <p class="sub" id="notesState">Saved on tablet</p>
-          <textarea id="notes" placeholder="Type anything. It saves as you go." aria-label="Notes"></textarea>
-          <div class="say">
-            <button type="button" class="rbtn fill big" id="micBtn" aria-label="Say a note"></button>
-            <div><div class="say-h" id="micLabel">Say a note</div><div class="say-s">It lands at the end of the page.</div></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Page 3: Timers -->
-      <section class="page" id="pageTimers" aria-label="Timers">
-        <div class="art" aria-hidden="true">
-          <div class="shape arc"></div>
-          <div class="title ghost">Timers</div>
-          <div class="tex"></div>
-        </div>
-        <div class="ink">
-          <h1 class="title">Timers</h1>
-          <ul class="tlist" id="timers"></ul>
-          <div class="starters">
-            <h2>New timer</h2>
-            <div class="pills" id="presets"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Page 4: Game -->
-      <section class="page" id="pageGame" aria-label="Game">
-        <div class="art" aria-hidden="true">
-          <div class="shape arc"></div>
-          <div class="shape playdisc"></div>
-          <div class="playword ghost">Play</div>
-          <div class="tex"></div>
-        </div>
-        <div class="ink">
-          <a class="play" id="playBtn" href="#">
-            <span id="playIcon"></span>
-            <span class="playword">Play</span>
-            <span class="playname" id="playName"></span>
-          </a>
-          <section class="runs">
-            <h2>Runs</h2>
-            <ul class="tlist" id="runs"></ul>
-          </section>
-          <div class="starters">
-            <div class="pills"><button type="button" class="pill" id="editRuns">Change the runs</button></div>
-          </div>
-        </div>
-      </section>
-
+  <header class="top">
+    <button type="button" class="when" id="openAgenda" aria-label="Open the next 7 days">
+      <b id="dateLine"></b><span id="wxLine"></span>
+    </button>
+    <div class="ruler" id="ruler" aria-hidden="true">
+      <div class="ticks" id="rulerTicks"></div>
+      <div class="blocks" id="rulerBlocks"></div>
+      <i class="sunset" id="rulerSun" hidden></i>
+      <div class="needle" id="rulerNow"><span id="rulerTime"></span></div>
     </div>
+    <div class="status">
+      <button type="button" id="syncState"></button>
+      <span id="battery" hidden></span>
+    </div>
+  </header>
+
+  <main class="pages" id="pages">
+
+    <!-- Page 1: Today -->
+    <section class="page today" id="pageToday" aria-label="Today">
+      <div class="mod mod-a">
+        <div class="clock" id="clock"><span id="clockT">--:--</span><small id="clockAp"></small></div>
+        <div class="next"><b id="nextTitle"></b><span id="nextSub"></span></div>
+        <ol class="then" id="thenRows"></ol>
+        <button type="button" class="notice" id="syncNote" hidden></button>
+        <div class="rule"></div>
+        <div class="hd">
+          <h2><button type="button" id="openTasks" aria-label="To do. Open the whole list">To do</button></h2>
+          <span class="lab" id="todoCount"></span>
+          <button type="button" class="key" id="addTaskBtn" aria-label="Add a to-do"></button>
+        </div>
+        <ul class="todos" id="todoRows"></ul>
+        <button type="button" class="more" id="todoMore" hidden></button>
+      </div>
+
+      <div class="mod mod-b">
+        <div class="hd">
+          <h2>Lights</h2>
+          <span class="lab" id="lightsCount"></span>
+          <button type="button" class="key" id="allOff" hidden></button>
+        </div>
+        <div class="faders" id="faders"></div>
+        <div class="lights-msg" id="lightsMsg" hidden>
+          <p id="lightsText"></p>
+          <div class="keys" id="lightsKeys"></div>
+        </div>
+      </div>
+
+      <div class="mod mod-c">
+        <div class="hd">
+          <h2>Timers</h2>
+          <span class="lab" id="timerCount"></span>
+        </div>
+        <ul class="running" id="timers"></ul>
+        <div class="keys wrap" id="presets"></div>
+        <div class="rule"></div>
+        <div class="hd small">
+          <h2>Weather</h2>
+          <span class="lab" id="sunLine"></span>
+        </div>
+        <ul class="outlook" id="outlook"></ul>
+        <div class="rule"></div>
+        <div class="keys" id="homeBtns"></div>
+        <p class="note" id="homeNote"></p>
+      </div>
+    </section>
+
+    <!-- Page 2: Notes -->
+    <section class="page notes" id="pageNotes" aria-label="Notes">
+      <div class="mod">
+        <div class="hd">
+          <h2>Notes</h2>
+          <span class="lab" id="notesState">Saved on tablet</span>
+          <button type="button" class="key" id="micBtn"><span id="micLabel">Say a note</span></button>
+        </div>
+        <textarea id="notes" placeholder="Type anything. It saves as you go." aria-label="Notes"></textarea>
+      </div>
+    </section>
+
+    <!-- Page 3: Game -->
+    <section class="page gamepage" id="pageGame" aria-label="Game">
+      <div class="mod mod-play">
+        <a class="play" id="playBtn" href="#">
+          <span id="playIcon"></span>
+          <b>Play</b>
+          <span class="playname" id="playName"></span>
+        </a>
+      </div>
+      <div class="mod mod-runs">
+        <div class="hd">
+          <h2>Runs</h2>
+          <span class="lab" id="runCount"></span>
+          <button type="button" class="key" id="editRuns">Change the runs</button>
+        </div>
+        <ul class="runs" id="runs"></ul>
+      </div>
+    </section>
+
   </main>
 
   <nav class="dock" aria-label="Hub">
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab active" data-page="0" role="tab">Today</button>
+    <div class="seg" role="tablist">
+      <button type="button" class="tab active" data-page="0" role="tab">Today<span class="badge" id="timerBadge" hidden></span></button>
       <button type="button" class="tab" data-page="1" role="tab">Notes</button>
-      <button type="button" class="tab" data-page="2" role="tab">Timers<span class="badge" id="timerBadge" hidden></span></button>
-      <button type="button" class="tab" data-page="3" role="tab">Game<span class="badge" id="runBadge" hidden></span></button>
+      <button type="button" class="tab" data-page="2" role="tab">Game<span class="badge" id="runBadge" hidden></span></button>
     </div>
     <div class="apps" id="launch"></div>
-    <div class="tools t1">
-      <button type="button" class="tool native-only" id="allApps">All apps</button>
-    </div>
-    <div class="tools t2">
-      <button type="button" class="tool" id="openSettings" aria-label="Settings"></button>
-      <span class="tool" id="battery" hidden></span>
-      <span class="dockclock" id="dockClock"></span>
+    <div class="tools">
+      <button type="button" class="key native-only" id="allApps">All apps</button>
+      <button type="button" class="key" id="openSettings" aria-label="Settings"></button>
     </div>
   </nav>
 </div>
@@ -170,11 +154,6 @@
 <dialog id="settings" class="sheet">
   <form method="dialog" class="settings-form" id="settingsForm">
     <h2>Settings</h2>
-
-    <fieldset>
-      <legend>Your name</legend>
-      <input name="name" placeholder="Your first name">
-    </fieldset>
 
     <fieldset>
       <legend>Google (live Calendar, Tasks, notes sync)</legend>
@@ -203,12 +182,20 @@
         <label class="inline"><input type="radio" name="units" value="fahrenheit" checked> °F</label>
         <label class="inline"><input type="radio" name="units" value="celsius"> °C</label>
       </div>
-      <p class="muted small">The weather also tells the hub when the sun sets, which is when the paper goes dark.</p>
+      <p class="muted small">The weather also gives the sunset time marked on the day ruler.</p>
     </fieldset>
 
     <fieldset>
-      <legend>Look</legend>
-      <label class="inline"><input type="checkbox" name="grain" checked> Paper grain (turn off if the tablet ever feels slow)</label>
+      <legend>Lights (Philips Hue bridge)</legend>
+      <p class="muted small" id="hueStatus"></p>
+      <div class="row">
+        <button class="btn" type="button" id="hueConnect">Connect the bridge</button>
+        <button class="btn ghost" type="button" id="hueForget">Forget the bridge</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Screen</legend>
       <label class="inline"><input type="checkbox" name="autoDim" checked> Dim the screen after 10 pm</label>
     </fieldset>
 
@@ -218,7 +205,7 @@
     </fieldset>
 
     <fieldset>
-      <legend>Home buttons (one per line: Label | lights, heat or camera | Android package)</legend>
+      <legend>Home keys (one per line: Label | lights, heat or camera | Android package)</legend>
       <textarea name="home" rows="3"></textarea>
     </fieldset>
 
@@ -248,6 +235,22 @@
   </div>
   <p class="muted small">Tap to open. The star adds it to the hub's dock list.</p>
   <div class="drawer-apps" id="drawerApps"></div>
+</dialog>
+
+<!-- Pair with the Hue bridge (once) -->
+<dialog id="hueSheet" class="sheet">
+  <div class="sheet-head"><h2>Connect your Hue bridge</h2><button class="btn ghost" type="button" data-close>Close</button></div>
+  <ol class="steps">
+    <li>Press the big round button on top of the Hue bridge.</li>
+    <li>Within 30 seconds, tap Connect here.</li>
+  </ol>
+  <form class="add-row" id="hueForm">
+    <input id="hueIp" inputmode="decimal" placeholder="Bridge address, like 192.168.1.20" autocomplete="off" aria-label="Bridge address">
+    <button class="btn ghost" type="button" id="hueFind">Find it</button>
+    <button class="btn" type="submit" id="huePair">Connect</button>
+  </form>
+  <p class="muted small" id="hueMsg" role="status"></p>
+  <p class="muted small">This is done once. The tablet then talks to the bridge directly over your home Wi-Fi. "Find it" asks Philips' own lookup service (discovery.meethue.com) for the bridge's address.</p>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>

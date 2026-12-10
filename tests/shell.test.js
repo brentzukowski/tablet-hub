@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('every file in the offline list exists', () => {
   const list = read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
-  assert.ok(list.length >= 10);
+  assert.ok(list.length >= 8);
   for (const f of list) if (f !== './') assert.ok(fs.existsSync(path.join(root, f)), f + ' is in sw.js but not in the repo');
 });
 
