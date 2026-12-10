@@ -24,6 +24,19 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('hub.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { localStorage.setItem('hub.' + k, JSON.stringify(v)); },
 };
+// ---------- Android app (home-screen shell) ----------
+// When the hub runs inside the Tablet Hub Android app, window.HubNative exists and does what a
+// web page can't: Google sign-in without the hourly reconnect, opening apps, voice notes, Hue.
+const NATIVE = window.HubNative || null;
+const nativeWaits = {}; let nativeSeq = 0;
+window.HubNativeReply = (id, res) => { const f = nativeWaits[id]; if (f) { delete nativeWaits[id]; f(res || {}); } };
+function nativeCall(method, ...args) {
+  return new Promise((res) => {
+    const id = 'n' + (++nativeSeq); nativeWaits[id] = res;
+    try { NATIVE[method](id, ...args); } catch (e) { delete nativeWaits[id]; res({ ok: false, error: String(e) }); }
+  });
+}
+if (NATIVE) document.documentElement.classList.add('native');
 const pad = (n) => String(n).padStart(2, '0');
 function fmtTime(d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
@@ -192,7 +205,29 @@ function loadGis() {
     document.head.append(s);
   });
 }
+// In the Android app a token lasts about an hour too, but the app fetches a new one quietly.
+const NATIVE_TOKEN_MS = 50 * 60000;
+function keepToken(t) {
+  token = { access_token: t, expires_at: Date.now() + NATIVE_TOKEN_MS };
+  store.set('token', token); store.set('everSignedIn', true);
+}
+async function ensureToken() {
+  if (live()) return true;
+  if (!NATIVE || !store.get('everSignedIn')) return false;
+  if (!ensureToken.p) {
+    ensureToken.p = nativeCall('getToken', false)
+      .then((r) => { if (r.ok && r.token) keepToken(r.token); return !!(r.ok && r.token); })
+      .finally(() => { ensureToken.p = null; });
+  }
+  return ensureToken.p;
+}
 async function signIn(silent = false) {
+  if (NATIVE) {
+    const r = await nativeCall('getToken', !silent);
+    if (r.ok && r.token) { keepToken(r.token); toast('Signed in. Loading your data…'); refreshAll(); }
+    else if (r.error !== 'cancelled') toast('Sign-in failed: ' + r.error, 6000);
+    updateSync(); return;
+  }
   if (!S.clientId) { toast('Add your Google client ID in Settings first'); openSettings(); return; }
   try { await loadGis(); } catch (e) { toast(e.message); return; }
   if (!tokenClient) {
@@ -209,23 +244,29 @@ async function signIn(silent = false) {
   tokenClient.requestAccessToken({ prompt: silent ? '' : (store.get('everSignedIn') ? '' : 'consent') });
 }
 function signOut() {
-  if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token.access_token, () => {});
+  if (token && !NATIVE && window.google && google.accounts) google.accounts.oauth2.revoke(token.access_token, () => {});
   token = null; store.set('token', null); store.set('everSignedIn', false);
   toast('Signed out'); refreshAll();
 }
 async function gapi(url, opts = {}) {
-  if (!live()) throw new Error('not signed in');
+  if (!live() && !(await ensureToken())) throw new Error('not signed in');
   const r = await fetch(url, Object.assign({}, opts, {
     headers: Object.assign({ Authorization: 'Bearer ' + token.access_token }, opts.headers || {}),
   }));
-  if (r.status === 401) { token = null; store.set('token', null); updateSync(); throw new Error('expired'); }
+  if (r.status === 401) {
+    token = null; store.set('token', null);
+    if (NATIVE && !opts.retried) return gapi(url, Object.assign({}, opts, { retried: true }));
+    updateSync(); throw new Error('expired');
+  }
   if (!r.ok) throw new Error('Google said ' + r.status);
   return r.status === 204 ? null : r.json();
 }
 function updateSync() {
   const c = $('syncState');
   if (live()) { c.textContent = '● Live'; c.className = 'chip live'; c.onclick = () => refreshAll(); }
-  else if (store.get('everSignedIn')) { c.textContent = '↻ Tap to reconnect Google'; c.className = 'chip'; c.onclick = () => signIn(true); }
+  else if (store.get('everSignedIn')) {
+    c.textContent = '↻ Tap to reconnect Google'; c.className = 'chip'; c.onclick = () => signIn(!NATIVE);
+  }
   else { c.textContent = 'Sample data · tap to connect'; c.className = 'chip'; c.onclick = () => signIn(); }
 }
 
@@ -373,6 +414,19 @@ function initNotes() {
   // Voice notes with the browser's speech recognition (Chrome on Android supports it)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $('micBtn');
+  const addSaid = (said) => {
+    const stamp = new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    ta.value = (ta.value ? ta.value.replace(/\s*$/, '\n') : '') + `• ${said}  (${stamp})`;
+    ta.dispatchEvent(new Event('input'));
+  };
+  if (NATIVE) { // the Android app uses Android's own voice typing
+    mic.addEventListener('click', async () => {
+      const r = await nativeCall('speech');
+      if (r.ok && r.text && r.text.trim()) addSaid(r.text.trim());
+      else if (r.error && r.error !== 'cancelled') toast(r.error);
+    });
+    return;
+  }
   if (!SR) { mic.hidden = true; return; }
   let rec = null;
   mic.addEventListener('click', () => {
@@ -380,10 +434,7 @@ function initNotes() {
     rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = false;
     rec.onresult = (ev) => {
       const said = [...ev.results].map((r) => r[0].transcript).join(' ').trim();
-      if (!said) return;
-      const stamp = new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-      ta.value = (ta.value ? ta.value.replace(/\s*$/, '\n') : '') + `• ${said}  (${stamp})`;
-      ta.dispatchEvent(new Event('input'));
+      if (said) addSaid(said);
     };
     rec.onend = () => { rec = null; mic.classList.remove('on'); mic.textContent = '🎤 Speak'; };
     rec.start(); mic.classList.add('on'); mic.textContent = '■ Stop';
@@ -433,18 +484,24 @@ async function pushNotes() {
 // ---------- Home: light scenes and app buttons ----------
 // An Android "intent" link opens an installed app by its package name.
 const appLink = (pkg) => `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${encodeURIComponent(pkg)};end`;
+function openApp(e, pkg) {
+  if (!NATIVE) return; // the browser follows the intent: link instead
+  e.preventDefault();
+  if (!NATIVE.launchApp(pkg)) toast('That app is not installed');
+}
 const safeColor = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
 function renderHome() {
   const sc = $('scenes'); sc.replaceChildren();
   for (const [name, c1, c2] of lines(S.scenes)) {
     const a = safeColor(c1, '#555'); const b = safeColor(c2, a);
-    sc.append(el('a', { class: 'scene', href: appLink('com.philips.lighting.hue2'), style: `background:linear-gradient(135deg, ${a}, ${b})` }, name));
+    sc.append(el('a', { class: 'scene', href: appLink('com.philips.lighting.hue2'), onclick: (e) => openApp(e, 'com.philips.lighting.hue2'), style: `background:linear-gradient(135deg, ${a}, ${b})` }, name));
   }
   const la = $('launch'); la.replaceChildren();
   for (const [name, emoji, pkg] of lines(S.apps)) {
     if (!pkg) continue;
-    la.append(el('a', { class: 'app', href: appLink(pkg) }, el('span', { class: 'e' }, emoji || '▫️'), name));
+    la.append(el('a', { class: 'app', href: appLink(pkg), onclick: (e) => openApp(e, pkg) }, el('span', { class: 'e' }, emoji || '▫️'), name));
   }
+  if (NATIVE) la.append(el('button', { class: 'app all-apps', type: 'button', onclick: openDrawer }, el('span', { class: 'e' }, '▦'), 'All apps'));
 }
 
 // ---------- Timers (kept on the tablet; survive closing the app) ----------
@@ -541,8 +598,53 @@ function initSettings() {
   $('taskList').addEventListener('change', (e) => { listId = e.target.value; store.set('taskList', listId); loadTasks(); });
 }
 
+// ---------- Android app extras: All apps drawer, Home/Back buttons ----------
+let allApps = null;
+const iconCache = {};
+function openDrawer() {
+  if (!allApps) { try { allApps = JSON.parse(NATIVE.listApps()); } catch { allApps = []; } }
+  $('drawerSearch').value = ''; renderDrawer();
+  $('drawer').showModal();
+}
+function renderDrawer() {
+  const q = $('drawerSearch').value.trim().toLowerCase();
+  const grid = $('drawerApps'); grid.replaceChildren();
+  const pinned = new Set(lines(S.apps).map((p) => p[2]));
+  for (const a of allApps.filter((x) => !q || x.label.toLowerCase().includes(q))) {
+    if (!(a.pkg in iconCache)) iconCache[a.pkg] = NATIVE.appIcon(a.pkg);
+    const icon = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(iconCache[a.pkg])
+      ? el('img', { src: iconCache[a.pkg], alt: '' }) : el('span', { class: 'e' }, '▫️');
+    const pin = el('button', { class: 'pin', type: 'button', title: 'Add to hub', 'aria-label': 'Add ' + a.label + ' to hub' }, pinned.has(a.pkg) ? '★' : '☆');
+    pin.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (pinned.has(a.pkg)) return toast('Already on the hub (remove it in Settings)');
+      const label = a.label.replace(/[|\n]/g, ' ');
+      S.apps = (S.apps ? S.apps.replace(/\s*$/, '\n') : '') + `${label} | 📱 | ${a.pkg}`;
+      store.set('settings', S); renderHome(); renderDrawer(); toast(label + ' added to Home');
+    });
+    grid.append(el('div', { class: 'drawer-app', role: 'button', tabindex: '0', onclick: () => { $('drawer').close(); if (!NATIVE.launchApp(a.pkg)) toast('Could not open it'); } },
+      icon, el('span', {}, a.label), pin));
+  }
+}
+function initNative() {
+  $('drawerSearch').addEventListener('input', renderDrawer);
+  $('drawerClose').addEventListener('click', () => $('drawer').close());
+  $('appVersion').textContent = 'Android app ' + NATIVE.version();
+  $('homeApp').addEventListener('click', () => NATIVE.openHomeSettings());
+  // Home button while the hub is open: close panels, go to the first page.
+  window.addEventListener('hubhome', () => {
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    $('pages').scrollTo({ left: 0, behavior: 'smooth' });
+  });
+  // Back button: close the top panel if one is open; otherwise do nothing (it's the home screen).
+  window.addEventListener('hubback', () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); });
+  window.addEventListener('hubresume', () => { allApps = null; tickClock(); });
+  window.addEventListener('hubtoast', (e) => toast(e.detail));
+}
+
 // ---------- Start ----------
 async function refreshAll() {
+  await ensureToken();
   updateSync();
   await Promise.all([loadCalendar(), loadTasks(), pullNotes()]);
   updateSync();
@@ -553,9 +655,10 @@ function start() {
   tickClock(); setInterval(tickClock, 15000);
   setInterval(renderTimers, 1000);
   loadWeather(); setInterval(loadWeather, 30 * 60000);
-  refreshAll(); setInterval(() => live() && refreshAll(), 5 * 60000);
+  refreshAll(); setInterval(() => (live() || NATIVE) && refreshAll(), 5 * 60000);
   // Refresh when you come back to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(); if (live()) refreshAll(); else updateSync(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(); if (live() || NATIVE) refreshAll(); else updateSync(); } });
+  if (NATIVE) initNative();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();
