@@ -1,13 +1,13 @@
 {
   "name": "Hub",
   "short_name": "Hub",
-  "description": "My tablet home hub: today, to-dos, home, notes, timers and a game mode.",
+  "description": "My tablet home hub: today, to-dos, lights, timers, notes and a game mode.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#F2EEE3",
-  "theme_color": "#F2EEE3",
+  "background_color": "#17181B",
+  "theme_color": "#17181B",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
