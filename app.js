@@ -4,7 +4,7 @@
  * The look is the "Daily Print": see styles.css. The wording and sums live in print-core.js. */
 'use strict';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const PC = window.PrintCore;
 const root = document.documentElement;
 
@@ -557,10 +557,11 @@ async function addTask(title) {
 // ---------- Notes (saved on the tablet; synced to a private Drive app folder when signed in) ----------
 let notesFileId = store.get('notesFileId', '');
 let notesTimer = null;
+let notesDirty = false; // typed since the last save to Drive
 function initNotes() {
   const ta = $('notes'); ta.value = store.get('notes', '');
   ta.addEventListener('input', () => {
-    store.set('notes', ta.value); store.set('notesAt', Date.now());
+    store.set('notes', ta.value); store.set('notesAt', Date.now()); notesDirty = true;
     $('notesState').textContent = 'Saved on tablet';
     clearTimeout(notesTimer); notesTimer = setTimeout(pushNotes, 2500);
   });
@@ -636,6 +637,7 @@ async function pushNotes() {
         method: 'PATCH', headers: { 'Content-Type': 'text/plain' }, body,
       });
     }
+    if ($('notes').value === body) notesDirty = false;
     $('notesState').textContent = 'Synced to Google Drive';
   } catch { $('notesState').textContent = 'Saved on tablet (sync paused)'; }
 }
@@ -832,7 +834,7 @@ function initSheets() {
   $('taskList').addEventListener('change', (e) => { listId = e.target.value; store.set('taskList', listId); loadTasks(); });
 
   // Tapping the edition number checks for new data now.
-  $('edition').addEventListener('click', () => { toast('Checking for new data'); refreshAll(); loadWeather(); });
+  $('edition').addEventListener('click', () => { toast('Checking for new data'); refreshAll(); loadWeather(); checkForUpdate(true); });
   $('editRuns').addEventListener('click', openSettings);
   $('playIcon').append(svg('0 0 100 100', 96, SWORD, { fill: 'currentColor' }));
 }
@@ -879,8 +881,37 @@ function initNative() {
   });
   // Back button: close the top panel if one is open; otherwise do nothing (it's the home screen).
   window.addEventListener('hubback', () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); });
-  window.addEventListener('hubresume', () => { allApps = null; tickClock(true); });
+  window.addEventListener('hubresume', () => { allApps = null; tickClock(true); checkForUpdate(); });
   window.addEventListener('hubtoast', (e) => toast(e.detail));
+}
+
+// ---------- Self-update ----------
+// The hub is a home screen, and Android never closes a home screen, so without this the page would stay on
+// whatever version it first loaded. version.json is a tiny file that names the published version. When it
+// differs from the version running here, the hub fetches the new files and reloads itself.
+// It checks when you come back to the hub, every 30 minutes, and when you tap the edition number.
+const CODE_FILES = ['./', 'index.html', 'styles.css', 'print-core.js', 'app.js', 'manifest.webmanifest'];
+let updateCheckedAt = 0;
+async function checkForUpdate(force) {
+  const now = Date.now();
+  if (location.protocol === 'file:' || (!force && now - updateCheckedAt < 2 * 60000)) return;
+  updateCheckedAt = now;
+  let latest = '';
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' });
+    if (r.ok) latest = String((await r.json()).version || '');
+  } catch { return; } // offline, or the file is not there: nothing to do
+  if (!PC.shouldUpdate(VERSION, latest, store.get('updateTried', null), now)) return;
+  if (isTyping() || document.querySelector('dialog[open]')) { updateCheckedAt = 0; return; } // not while you are in the middle of something
+  store.set('updateTried', { version: latest, at: now });
+  if (notesDirty) { try { await pushNotes(); } catch { /* the note is saved on the tablet either way */ } }
+  // Fetch the new files past the browser's own short-term copy, so the reload cannot bring the old ones back.
+  try { await Promise.all(CODE_FILES.map((f) => fetch(f, { cache: 'reload' }))); } catch { /* the reload still tries */ }
+  location.reload();
+}
+function announceUpdate() {
+  const tried = store.get('updateTried', null);
+  if (tried && tried.version === VERSION) { store.set('updateTried', null); toast('Updated to version ' + VERSION, 5000); }
 }
 
 // ---------- Start ----------
@@ -907,8 +938,9 @@ function start() {
   loadWeather(); setInterval(loadWeather, 30 * 60000);
   refreshAll(); setInterval(() => (live() || NATIVE) && refreshAll(), 5 * 60000);
   // Refresh when you come back to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(true); renderTimers(); if (live() || NATIVE) refreshAll(); else updateSync(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(true); renderTimers(); checkForUpdate(); if (live() || NATIVE) refreshAll(); else updateSync(); } });
   if (NATIVE) initNative();
+  announceUpdate(); setTimeout(checkForUpdate, 8000); setInterval(checkForUpdate, 30 * 60000);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();

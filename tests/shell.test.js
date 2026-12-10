@@ -17,6 +17,11 @@ test('the offline cache is named after the app version', () => {
   assert.ok(read('sw.js').includes(`const CACHE = 'hub-v${version}';`));
 });
 
+test('version.json names the same version as app.js (the hub reloads itself when they differ)', () => {
+  const version = read('app.js').match(/const VERSION = '([^']+)'/)[1];
+  assert.strictEqual(JSON.parse(read('version.json')).version, version);
+});
+
 test('the page only loads its own scripts, styles and fonts', () => {
   const html = read('index.html');
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
