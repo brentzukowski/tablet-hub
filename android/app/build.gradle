@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Optional local signing; normally the APK is built unsigned and signed afterwards (android/README.md).
+def ks = System.getenv("HUB_KEYSTORE")
+
+android {
+    namespace 'io.github.brentzukowski.tablethub'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.brentzukowski.tablethub'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.2.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("HUB_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("HUB_KEY_ALIAS")
+                keyPassword System.getenv("HUB_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Android's own Google sign-in: hands out fresh access tokens without asking every hour.
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+}

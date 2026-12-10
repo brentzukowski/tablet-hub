@@ -218,3 +218,26 @@ fieldset textarea { font-size: 14px; font-family: ui-monospace, Consolas, monosp
 .glance-timers li b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .glance-timers li.done b { color: #a6f4c5; }
 @media (orientation: portrait), (max-width: 900px) { .glance-timers { grid-column: 1 / -1; } }
+
+/* Android app only: All apps panel and settings row */
+.native-only { display: none; }
+html.native .native-only { display: flex; }
+button.app { font: inherit; color: inherit; cursor: pointer; }
+.drawer { width: min(900px, 96vw); height: 86vh; padding: 18px; }
+.drawer[open] { display: flex; flex-direction: column; gap: 10px; }
+.drawer-head { display: flex; gap: 10px; }
+.drawer-head input { flex: 1; min-height: 48px; font-size: 18px; }
+.drawer-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; overflow-y: auto; padding-bottom: 8px; }
+.drawer-app {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 12px 6px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line);
+  text-align: center; font-size: 13px; cursor: pointer; min-height: 104px;
+}
+.drawer-app:active { transform: scale(0.96); }
+.drawer-app img { width: 52px; height: 52px; }
+.drawer-app .e { font-size: 40px; }
+.drawer-app span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.drawer-app .pin {
+  position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--accent); font-size: 20px;
+}

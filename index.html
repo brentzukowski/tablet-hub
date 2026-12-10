@@ -135,6 +135,12 @@
       <p class="muted small">The ID is built into the hub. It is public by design, not a password.</p>
     </fieldset>
 
+    <fieldset class="native-only">
+      <legend>Home screen (Android app)</legend>
+      <p class="muted small" id="appVersion"></p>
+      <button class="btn ghost" type="button" id="homeApp">Change home app (e.g. back to Lawnchair)</button>
+    </fieldset>
+
     <fieldset>
       <legend>Weather location</legend>
       <div class="row">
@@ -174,6 +180,16 @@
       <button class="btn" value="save" type="submit" id="saveSettings">Save</button>
     </div>
   </form>
+</dialog>
+
+<!-- All apps (Android app only) -->
+<dialog id="drawer" class="drawer">
+  <div class="drawer-head">
+    <input id="drawerSearch" type="search" placeholder="Search apps…" autocomplete="off" aria-label="Search apps">
+    <button class="btn ghost" type="button" id="drawerClose">Close</button>
+  </div>
+  <p class="muted small">Tap to open. ☆ adds it to the hub's Apps card.</p>
+  <div class="drawer-apps" id="drawerApps"></div>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
