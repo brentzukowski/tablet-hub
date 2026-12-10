@@ -29,7 +29,10 @@ Until you sign in with Google it shows sample data, marked "Sample:".
    your email as support and developer contact. Under **Audience**, leave it in **Testing** and add your own Gmail as a **test user**.
 4. Clients > Create client > **Web application**. Under **Authorized JavaScript origins** add the site's address
    (for example `https://<github-user>.github.io`). No redirect URI needed.
-5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into the hub's Settings, Save, then tap "Sign in with Google".
+5. Put the **Client ID** (ends in `.apps.googleusercontent.com`) in `CLIENT_ID` near the top of `app.js`. It is public by design;
+   Google only accepts it from the origin in step 4. Then tap "Sign in with Google" in the hub's Settings.
+
+Status: done 2026-12-10. The live site is https://brentzukowski.github.io/tablet-hub/ and sign-in works.
 
 Testing mode is fine for a personal app; Google shows an "unverified app" warning you can click through because you made it.
 Sign-in tokens last about an hour; when it lapses the status chip says "Tap to reconnect Google".
@@ -37,3 +40,12 @@ Sign-in tokens last about an hour; when it lapses the status chip says "Tap to r
 ## Customizing
 Everything in Settings (gear icon): name, accent colour, night dimming, weather location, the app buttons
 (`Label | emoji | Android package name`), light scenes (`Name | colour | colour`) and timer presets (`Name | minutes`).
+
+## Next steps
+- [x] v0.1: Today, Home, Notes, Timers pages; Google Calendar, Tasks, Drive notes sync; hosted on GitHub Pages
+- [ ] Use it for a few days; note what's annoying or missing
+- [ ] Check the tree and allotment timer lengths (guesses; herb run 80 min is standard)
+- [ ] Round 2 options (pick one):
+  - **Real Hue control**: scene tiles actually switch scenes. Options: Hue's cloud API (free developer sign-up), or a small Android "shell" app (Stage 2) that talks to the bridge on your Wi-Fi
+  - **Stage 2 launcher app**: the hub becomes your real home screen; also fixes the hourly Google reconnect and enables Hue locally
+  - **More tiles**: Google Home shortcuts for specific devices, a photo slideshow when idle, a habit tracker, a shopping list, a month calendar view, add calendar events from the hub
