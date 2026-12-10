@@ -69,6 +69,10 @@ const DEFAULTS = {
   ].join('\n'),
 };
 let S = Object.assign({}, DEFAULTS, store.get('settings', {}));
+// This hub's own Google client ID. It's public by design (Google only accepts it from
+// https://brentzukowski.github.io), so it lives in the code and never needs pasting.
+const CLIENT_ID = '339941377198-heglhric22g8db05rqmuqml5eg6cb1on.apps.googleusercontent.com';
+S.clientId = CLIENT_ID;
 const lines = (txt) => String(txt || '').split('\n').map((l) => l.split('|').map((p) => p.trim())).filter((p) => p[0]);
 
 function applyLook() {
@@ -513,11 +517,8 @@ function initSettings() {
     const oldClient = S.clientId;
     for (const k of ['name', 'clientId', 'lat', 'lon', 'accent', 'apps', 'scenes', 'presets']) S[k] = f.elements[k].value.trim();
     S.autoDim = f.elements.autoDim.checked; S.units = f.elements.units.value;
-    S.clientId = S.clientId.replace(/\s+/g, ''); // drop stray spaces or line breaks from pasting
+    S.clientId = CLIENT_ID;
     store.set('settings', S);
-    if (S.clientId && !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(S.clientId)) {
-      toast('That client ID looks wrong. It should be numbers-letters.apps.googleusercontent.com', 7000);
-    }
     if (oldClient !== S.clientId) tokenClient = null;
     applyLook(); tickClock(); renderHome(); renderPresets(); loadWeather();
     toast('Saved');
