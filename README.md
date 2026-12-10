@@ -14,6 +14,7 @@ Until you sign in with Google it shows sample data, marked "Sample:".
 | `app.js` | Everything that moves: clock, weather, Google data, notes, timers |
 | `sw.js` | Service worker: keeps the app usable offline |
 | `manifest.webmanifest`, `icons/` | What makes it installable, and its icon |
+| `android/` | The Android home-screen app that shows this page (see `android/README.md`) |
 
 ## Where data lives
 - Settings, notes, timers and the sign-in token: on the tablet only (browser storage).
@@ -47,5 +48,5 @@ Everything in Settings (gear icon): name, accent colour, night dimming, weather 
 - [ ] Check the tree and allotment timer lengths (guesses; herb run 80 min is standard)
 - [ ] Round 2 options (pick one):
   - **Real Hue control**: scene tiles actually switch scenes. Options: Hue's cloud API (free developer sign-up), or a small Android "shell" app (Stage 2) that talks to the bridge on your Wi-Fi
-  - **Stage 2 launcher app**: the hub becomes your real home screen; also fixes the hourly Google reconnect and enables Hue locally
+  - **Stage 2 launcher app**: the hub becomes your real home screen; also fixes the hourly Google reconnect and enables Hue locally (v0.2.0 built, see `android/README.md`)
   - **More tiles**: Google Home shortcuts for specific devices, a photo slideshow when idle, a habit tracker, a shopping list, a month calendar view, add calendar events from the hub
