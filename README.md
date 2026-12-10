@@ -31,6 +31,7 @@ The paper textures in `tex/` were generated for this project.
 | `app.js` | Everything that moves: clock, weather, Google data, notes, timers, the dock |
 | `fonts/`, `tex/` | The two typefaces and the paper textures |
 | `sw.js` | Service worker: keeps the app usable offline |
+| `version.json` | The published version number. The hub reads it to know when to reload itself |
 | `manifest.webmanifest`, `icons/` | What makes it installable, and its icon |
 | `android/` | The Android home-screen app that shows this page (see `android/README.md`) |
 
@@ -56,6 +57,16 @@ Status: done 2026-12-10. The live site is https://brentzukowski.github.io/tablet
 Testing mode is fine for a personal app; Google shows an "unverified app" warning you can click through because you made it.
 Sign-in tokens last about an hour; when it lapses in the browser, the Today screen shows "Last checked 3:12 pm. Tap to reconnect."
 (The Android app renews it quietly.)
+
+## How updates reach the tablet (since v0.3.1)
+The hub is the tablet's home screen, and Android never closes a home-screen app, so the page would otherwise stay on the version it first loaded.
+So the hub checks for itself: `version.json` names the published version, and when it differs from the version running, the hub fetches the new files and reloads.
+It checks when you come back to the hub, every 30 minutes, and when you tap the edition number. It waits if you are typing or have a panel open,
+and after an update it shows "Updated to version x.y.z". Settings, notes, timers and the sign-in are kept.
+
+Every release must change the version in three places, and a test fails if they disagree: `VERSION` in `app.js`, `CACHE` in `sw.js` and `version.json`.
+
+Versions before 0.3.1 cannot update themselves. To move a tablet off one of those, restart the tablet once.
 
 ## Customizing
 Everything in Settings (the sliders icon in the dock): name, weather location, paper grain, night dimming, and four lists, one item per line:

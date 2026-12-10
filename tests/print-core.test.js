@@ -1,4 +1,4 @@
-// Run with: node --test tests/
+// Run with: node --test tests/*.test.js
 // Expected values are worked out by hand in the comment beside each one. All data here is made up.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -109,4 +109,18 @@ test('game runs move out of the timer presets', () => {
   const r = P.splitRuns('Herb run | 80\nTree run | 320\nTea | 4\nRunning shoes | 5\n\nLaundry | 45');
   assert.equal(r.runs, 'Herb run | 80\nTree run | 320');
   assert.equal(r.presets, 'Tea | 4\nRunning shoes | 5\nLaundry | 45');
+});
+
+test('shouldUpdate: reload when the published version differs, but never loop', () => {
+  const now = 1000000000;
+  assert.strictEqual(P.shouldUpdate('0.3.1', '0.3.1', null, now), false);            // same version
+  assert.strictEqual(P.shouldUpdate('0.3.1', '', null, now), false);                 // could not read it
+  assert.strictEqual(P.shouldUpdate('0.3.1', '0.3.2', null, now), true);             // newer is out
+  assert.strictEqual(P.shouldUpdate('0.3.2', '0.3.1', null, now), true);             // an undo is out
+  // Tried 0.3.2 five minutes ago (5 x 60000 = 300000 ms) and it did not take: wait.
+  assert.strictEqual(P.shouldUpdate('0.3.1', '0.3.2', { version: '0.3.2', at: now - 300000 }, now), false);
+  // Tried 16 minutes ago (16 x 60000 = 960000 ms, past the 15-minute wait): try again.
+  assert.strictEqual(P.shouldUpdate('0.3.1', '0.3.2', { version: '0.3.2', at: now - 960000 }, now), true);
+  // Tried a different version: go.
+  assert.strictEqual(P.shouldUpdate('0.3.1', '0.3.3', { version: '0.3.2', at: now - 300000 }, now), true);
 });

@@ -116,8 +116,16 @@
     return { presets: keep.join('\n'), runs: runs.join('\n') };
   }
 
+  // Should the hub reload itself? Yes when the published version differs from the one running (older counts too,
+  // so an undo arrives as well), unless it already tried that same version in the last 15 minutes (no reload loops).
+  function shouldUpdate(running, published, tried, nowMs) {
+    if (!published || published === running) return false;
+    if (tried && tried.version === published && nowMs - tried.at < 15 * 60000) return false;
+    return true;
+  }
+
   const api = { dayDiff, dayOfYear, daysInYear, edition, clockText, timeText, dayName, dateText, greeting, greetLine, inText, leftClock, leftWords,
-    nextLine, todayRows, laterLine, weatherWords, marksFor, isNight, weatherLine, splitRuns };
+    nextLine, todayRows, laterLine, weatherWords, marksFor, isNight, weatherLine, splitRuns, shouldUpdate };
   root.PrintCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
