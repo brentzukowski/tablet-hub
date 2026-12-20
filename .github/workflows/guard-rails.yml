@@ -35,3 +35,15 @@ jobs:
               exit 1
             fi
           done
+  doc-budget:
+    name: START-HERE and next-steps stay short
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check size
+        run: |
+          fail=0
+          check() { [ -f "$1" ] || return 0; s=$(wc -c < "$1"); echo "$1: $s bytes (limit $2)"; if [ "$s" -gt "$2" ]; then echo "::error file=$1::$1 is $s bytes, over the $2 limit. Trim it: lessons and detail go in a notes doc or the changelog."; fail=1; fi; }
+          check docs/START-HERE.md 8192
+          check docs/next-steps.md 12288
+          exit $fail
