@@ -1,0 +1,37 @@
+name: Guard rails
+# Rules a script can check live here, not in CLAUDE.md.
+# Why: written rules are requests the model can skip; a failing check can't be argued with.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secret-scan:
+    name: No keys or passwords anywhere in the history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan with gitleaks (findings are redacted in the log)
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner --verbose
+  instruction-budget:
+    name: CLAUDE.md stays short
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check size
+        run: |
+          max=8000
+          for f in CLAUDE.md AGENTS.md; do
+            [ -f "$f" ] || continue
+            size=$(wc -c < "$f")
+            echo "$f: $size bytes (limit $max, about 2,000 tokens)"
+            if [ "$size" -gt "$max" ]; then
+              echo "::error file=$f::$f is $size bytes, over the $max limit. Move rules a script can check into tests or this workflow, and detail into docs/."
+              exit 1
+            fi
+          done
