@@ -7,28 +7,15 @@ const P = require('../print-core.js');
 const at = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi);
 const ev = (name, start, mins, allDay = false) => ({ name, start, end: new Date(start.getTime() + mins * 60000), allDay });
 
-test('day number and edition', () => {
-  assert.equal(P.dayOfYear(at(2026, 1, 1)), 1);
-  // 2026 is not a leap year. Jan 31 + Feb 28 + Mar 31 + Apr 30 + May 31 + Jun 30 + Jul 31 + Aug 31 + Sep 30 + Oct 31 + Nov 30 = 334, + 9 = 343
-  assert.equal(P.dayOfYear(at(2026, 12, 9)), 343);
-  assert.equal(P.edition(at(2026, 12, 9, 14, 47)), 'No. 343 of 365');
-  // 2028 is a leap year (divides by 4, not a century): 31 + 29 + 1 = 61
-  assert.equal(P.dayOfYear(at(2028, 3, 1)), 61);
-  assert.equal(P.daysInYear(2028), 366);
-  assert.equal(P.daysInYear(2100), 365); // a century that does not divide by 400
-  assert.equal(P.daysInYear(2000), 366); // divides by 400
-  assert.equal(P.dayOfYear(at(2028, 12, 31)), 366);
-});
-
-test('clock and greeting wording', () => {
+test('clock and date wording', () => {
   assert.equal(P.clockText(at(2026, 12, 9, 14, 47)), '2:47');
   assert.equal(P.clockText(at(2026, 12, 9, 0, 5)), '12:05');
   assert.equal(P.timeText(at(2026, 12, 9, 17, 30)), '5:30 pm');
   assert.equal(P.timeText(at(2026, 12, 9, 12, 0)), '12:00 pm');
   assert.equal(P.timeText(at(2026, 12, 9, 0, 0)), '12:00 am');
   assert.equal(P.dayName(at(2026, 12, 9)), 'Wednesday'); // 9 December 2026 is a Wednesday
-  assert.equal(P.greetLine(at(2026, 12, 9, 14, 47), 'Sam'), 'December 9. Good afternoon, Sam.');
-  assert.equal(P.greetLine(at(2026, 12, 9, 21, 12), ''), 'December 9. Good evening.');
+  assert.equal(P.shortDate(at(2026, 12, 9)), 'Wed, Dec 9');
+  assert.equal(P.shortDate(at(2027, 1, 1)), 'Fri, Jan 1'); // 1 January 2027 is a Friday
 });
 
 test('time until, and time left', () => {
@@ -49,60 +36,104 @@ const now = at(2026, 12, 9, 14, 47);
 const day = [ev('Coffee', at(2026, 12, 9, 9, 0), 30), ev('Gym', at(2026, 12, 9, 17, 30), 60), ev('Game night', at(2026, 12, 9, 19, 0), 120),
   ev('Dentist', at(2026, 12, 10, 8, 0), 60), ev('Lunch', at(2026, 12, 11, 12, 0), 60)];
 
-test('the next line', () => {
-  assert.equal(P.nextLine(day, now), 'Gym at 5:30 pm, in 2 h 43 min');
-  assert.equal(P.nextLine(day, at(2026, 12, 9, 17, 45)), 'Gym now, until 6:30 pm');
+test('what is next, under the clock', () => {
+  const p = P.nextParts(day, now);
+  assert.deepEqual([p.title, p.sub], ['Gym 5:30 pm', 'in 2 h 43 min']);
+  assert.equal(p.ref, day[1]);
+  const on = P.nextParts(day, at(2026, 12, 9, 17, 45));
+  assert.deepEqual([on.title, on.sub], ['Gym', 'now, until 6:30 pm']);
   // 9:12 pm: today is over, so the dentist tomorrow is next
-  assert.equal(P.nextLine(day, at(2026, 12, 9, 21, 12)), 'Dentist tomorrow at 8:00 am');
-  assert.equal(P.nextLine(day.slice(4), now), 'Lunch Friday at 12:00 pm'); // 11 December 2026 is a Friday
-  assert.equal(P.nextLine([], now), 'Nothing coming up.');
+  const late = P.nextParts(day, at(2026, 12, 9, 21, 12));
+  assert.deepEqual([late.title, late.sub], ['Dentist', 'tomorrow 8:00 am']);
+  const fri = P.nextParts(day.slice(4), now);
+  assert.deepEqual([fri.title, fri.sub], ['Lunch', 'Friday 12:00 pm']); // 11 December 2026 is a Friday
+  assert.deepEqual(P.nextParts([], now), { title: 'Nothing coming up', sub: '', ref: null });
 });
 
-test("today's rows", () => {
-  const r = P.todayRows(day, now, 3);
-  assert.deepEqual(r.rows.map((x) => [x.time, x.name, x.past, x.hot]),
-    [['9:00 am', 'Coffee', true, false], ['5:30 pm', 'Gym', false, true], ['7:00 pm', 'Game night', false, false]]);
-  assert.equal(r.more, 0);
-  // five things today, three slots: at 8 am all five are ahead, so the first three show and two are "more"
-  const busy = [8, 10, 12, 14, 16].map((h) => ev('E' + h, at(2026, 12, 9, h + 1, 0), 30));
-  const early = P.todayRows(busy, at(2026, 12, 9, 8, 0), 3);
-  assert.deepEqual(early.rows.map((x) => x.name), ['E8', 'E10', 'E12']);
-  assert.equal(early.more, 2);
-  // at 2:47 pm only E14 (3 pm) and E16 (5 pm) are ahead, so the last finished one fills the third slot
-  const late = P.todayRows(busy, now, 3);
-  assert.deepEqual(late.rows.map((x) => x.name), ['E12', 'E14', 'E16']);
-  assert.equal(late.more, 0);
-  assert.deepEqual(P.todayRows([], now, 3), { rows: [], more: 0 });
-  const allDay = P.todayRows([ev('Holiday', at(2026, 12, 9), 1440, true)], now, 3);
-  assert.equal(allDay.rows[0].time, 'All day');
-  assert.equal(allDay.rows[0].hot, false);
+test('the rows that follow it', () => {
+  // At 2:47 pm: coffee is over, the gym is the "next" line, so the rows start at game night.
+  assert.deepEqual(P.thenRows(day, now, 2), [{ when: '7:00 pm', name: 'Game night' }, { when: 'Tomorrow', name: '8:00 am Dentist' }]);
+  assert.deepEqual(P.thenRows(day, now, 3)[2], { when: 'Fri', name: '12:00 pm Lunch' });
+  // An all-day event today comes first; one already under way that is not the "next" line says Now.
+  const holiday = ev('Holiday', at(2026, 12, 9), 1440, true);
+  assert.deepEqual(P.thenRows([holiday, ...day], now, 1), [{ when: 'All day', name: 'Holiday' }]);
+  const two = [ev('Open house', at(2026, 12, 9, 14, 0), 120), ev('Call', at(2026, 12, 9, 14, 30), 60)];
+  // Open house (2:00 to 4:00) is the one "on now"; the call (2:30 to 3:30) is also under way.
+  assert.deepEqual(P.thenRows(two, now, 2), [{ when: 'Now', name: 'Call' }]);
+  assert.deepEqual(P.thenRows([], now, 2), []);
 });
 
-test('the first thing on a later day', () => {
-  assert.deepEqual(P.laterLine(day, now), { day: 'Tomorrow', time: '8:00 am', name: 'Dentist' });
-  assert.deepEqual(P.laterLine(day.slice(4), now), { day: 'Friday', time: '12:00 pm', name: 'Lunch' });
-  assert.equal(P.laterLine(day.slice(0, 3), now), null);
+const near = (got, want) => assert.ok(Math.abs(got - want) < 0.005, `${got} is not ${want}`);
+test('the day ruler: 6 am is 0 %, midnight is 100 %', () => {
+  near(P.rulerPct(at(2026, 12, 9, 6, 0), now), 0);
+  near(P.rulerPct(at(2026, 12, 9, 15, 0), now), 50);       // (15 - 6) / 18 = 0.5
+  near(P.rulerPct(at(2026, 12, 9, 12, 0), now), 33.333);   // (12 - 6) / 18 = 0.33333
+  near(P.rulerPct(now, now), 48.796);                      // 2:47 pm = 14.7833 h; (14.7833 - 6) / 18 = 0.48796
+  near(P.rulerPct(at(2026, 12, 9, 3, 0), now), 0);         // before 6 am: held at the left end
+  near(P.rulerPct(at(2026, 12, 8, 20, 0), now), 0);        // yesterday
+  near(P.rulerPct(at(2026, 12, 10, 0, 0), now), 100);      // midnight tonight is the start of tomorrow
 });
 
-test('weather wording, marks and night', () => {
-  assert.equal(P.weatherWords(0), 'and clear');
-  assert.equal(P.weatherWords(73), 'with snow');
-  assert.equal(P.weatherWords(63), 'with rain');
-  assert.equal(P.marksFor(73), 'snow');
-  assert.equal(P.marksFor(86), 'snow');
-  assert.equal(P.marksFor(61), 'rain');
-  assert.equal(P.marksFor(95), 'rain');
-  assert.equal(P.marksFor(3), 'none');
-  assert.equal(P.marksFor(undefined), 'none');
-  const rise = at(2026, 12, 9, 7, 58); const set = at(2026, 12, 9, 17, 4); const riseNext = at(2026, 12, 10, 7, 59);
-  assert.equal(P.isNight(now, rise, set), false);
-  assert.equal(P.isNight(at(2026, 12, 9, 17, 4), rise, set), true);  // sunset itself counts as night
-  assert.equal(P.isNight(at(2026, 12, 9, 6, 0), rise, set), true);
-  assert.equal(P.isNight(at(2026, 12, 9, 12, 0)), false);            // no sun times: 6 pm to 7 am
-  assert.equal(P.isNight(at(2026, 12, 9, 18, 0)), true);
-  assert.equal(P.weatherLine(30.6, 73, now, rise, set, riseNext), '31° with snow. Sunset 5:04 pm.'); // 30.6 rounds to 31
-  assert.equal(P.weatherLine(24.2, 0, at(2026, 12, 9, 21, 12), rise, set, riseNext), '24° and clear. Sunrise 7:59 am.');
-  assert.equal(P.weatherLine(20, 0, at(2026, 12, 9, 6, 0), rise, set, riseNext), '20° and clear. Sunrise 7:58 am.');
+test('events as blocks on the ruler', () => {
+  const b = P.rulerBlocks(day, now);
+  assert.deepEqual(b.map((x) => [x.name, x.past]), [['Coffee', true], ['Gym', false], ['Game night', false]]); // tomorrow's and Friday's are left off
+  near(b[0].left, 16.667); near(b[0].width, 2.778);   // 9:00 to 9:30: (9 - 6) / 18 = 0.16667; 0.5 / 18 = 0.02778
+  near(b[1].left, 63.889); near(b[1].width, 5.556);   // 5:30 to 6:30 pm: 11.5 / 18 = 0.63889; 1 / 18 = 0.05556
+  near(b[2].left, 72.222); near(b[2].width, 11.111);  // 7:00 to 9:00 pm: 13 / 18 = 0.72222; 2 / 18 = 0.11111
+  // Clipped at both ends: 5 to 7 am shows only 6 to 7 (1 / 18); 11 pm to 1 am shows only 11 to midnight (left 17 / 18 = 0.94444).
+  const clip = P.rulerBlocks([ev('Early', at(2026, 12, 9, 5, 0), 120), ev('Late', at(2026, 12, 9, 23, 0), 120)], now);
+  near(clip[0].left, 0); near(clip[0].width, 5.556);
+  near(clip[1].left, 94.444); near(clip[1].width, 5.556);
+  assert.deepEqual(P.rulerBlocks([ev('Holiday', at(2026, 12, 9), 1440, true)], now), []); // all-day events are not blocks
+});
+
+test('weather words and the outlook rows', () => {
+  assert.deepEqual([0, 2, 3, 45, 55, 63, 73, 81, 86, 95].map(P.weatherWord),
+    ['Clear', 'Partly cloudy', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Storms']);
+  assert.equal(P.weatherWord(undefined), '');
+  const w = { daily: { time: ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'], weather_code: [73, 3, 0, 61],
+    temperature_2m_max: [31.4, 34.5, 28.6, 40.2], temperature_2m_min: [22.5, 19.4, 15.0, 30.7] } };
+  // Rounded to whole degrees: 31.4 -> 31, 22.5 -> 23, 34.5 -> 35, 19.4 -> 19, 28.6 -> 29. 10 December 2026 is a Thursday.
+  assert.deepEqual(P.outlook(w, now, 3), [
+    { day: 'Today', word: 'Snow', hi: 31, lo: 23 },
+    { day: 'Thu', word: 'Cloudy', hi: 35, lo: 19 },
+    { day: 'Fri', word: 'Clear', hi: 29, lo: 15 }]);
+  assert.deepEqual(P.outlook(w, at(2026, 12, 20), 3), []); // a saved report from another week shows nothing
+  assert.deepEqual(P.outlook(null, now, 3), []);
+});
+
+test('light levels: the bridge counts 1 to 254, the fader shows 1 to 100', () => {
+  assert.equal(P.briToPct(254), 100);
+  assert.equal(P.briToPct(127), 50);   // 127 / 254 = 0.5
+  assert.equal(P.briToPct(178), 70);   // 178 / 254 = 0.7008
+  assert.equal(P.briToPct(1), 1);      // 1 / 254 = 0.0039 rounds to 0, held at 1 (the light is on)
+  assert.equal(P.pctToBri(100), 254);
+  assert.equal(P.pctToBri(70), 178);   // 0.70 x 254 = 177.8
+  assert.equal(P.pctToBri(40), 102);   // 0.40 x 254 = 101.6
+  assert.equal(P.pctToBri(1), 3);      // 0.01 x 254 = 2.54
+  assert.equal(P.pctToBri(0), 1);      // held at the bridge's lowest level
+  // Every fader position comes back as itself after a trip through the bridge's scale
+  // (one bridge step is 100 / 254 = 0.39 %, so rounding moves a value by 0.2 % at most).
+  for (let p = 1; p <= 100; p++) assert.equal(P.briToPct(P.pctToBri(p)), p);
+});
+
+test('rooms from the bridge, and its error replies (made-up rooms)', () => {
+  const groups = {
+    1: { name: 'Living room', type: 'Room', state: { any_on: true, all_on: false }, action: { on: true, bri: 178 } },
+    2: { name: 'Bedroom', type: 'Room', state: { any_on: false, all_on: false }, action: { on: false, bri: 102 } },
+    3: { name: 'Downstairs', type: 'Zone', state: { any_on: true }, action: { on: true, bri: 254 } },
+    4: { name: 'Hall', type: 'Room', state: { any_on: true }, action: { on: true } },
+  };
+  assert.deepEqual(P.hueRooms(groups), [
+    { id: '2', name: 'Bedroom', on: false, bri: 102 },
+    { id: '4', name: 'Hall', on: true, bri: 254 },        // plain on/off lights report no brightness: shown as full
+    { id: '1', name: 'Living room', on: true, bri: 178 }]); // the zone is left out; sorted by name
+  assert.deepEqual(P.hueRooms(null), []);
+  assert.deepEqual(P.hueFault([{ error: { type: 101, address: '', description: 'link button not pressed' } }]), { type: 101, description: 'link button not pressed' });
+  assert.equal(P.hueFault([{ success: { username: 'made-up-key' } }]), null);
+  assert.equal(P.hueFault(groups), null);
+  assert.deepEqual(['192.168.1.20', '10.0.0.5', '172.16.0.1', '172.32.0.1', '8.8.8.8', '192.168.1.999', 'hub.local'].map(P.isHomeIp),
+    [true, true, true, false, false, false, false]);
 });
 
 test('game runs move out of the timer presets', () => {

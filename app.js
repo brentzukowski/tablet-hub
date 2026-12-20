@@ -1,10 +1,10 @@
 /* Tablet Hub: one-page home hub. Plain JavaScript, no build step.
  * Data comes from Google Calendar, Google Tasks and Google Drive (notes) once
  * you sign in; until then it shows made-up sample data and says so.
- * The look is the "Daily Print": see styles.css. The wording and sums live in print-core.js. */
+ * The look is the "Console": see styles.css. The wording and sums live in print-core.js. */
 'use strict';
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const PC = window.PrintCore;
 const root = document.documentElement;
 
@@ -40,58 +40,43 @@ const ICONS = {
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"></path>',
   thermo: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"></path>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle>',
+  cam: '<rect x="3" y="7" width="12" height="10" rx="2"></rect><path d="M15 11l6-3v8l-6-3"></path>',
   home: '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"></path>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path>',
   plus: '<path d="M12 5v14M5 12h14"></path>',
   tick: '<path d="M5 12.5l4.5 4.5L19 7"></path>',
+  x: '<path d="M6 6l12 12M18 6L6 18"></path>',
+  power: '<path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"></path>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path>',
+  tasks: '<circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l3 3 5-6.5"></path>',
+  globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"></path>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9l5 3-5 3z"></path>',
+  sword: '<path d="M20.5 3.5l-4.2.7-8.8 8.8 3.5 3.5 8.8-8.8z"></path><path d="M5.5 11l7.5 7.5M8.7 15.3L4 20"></path>',
 };
 const SVGNS = 'http://www.w3.org/2000/svg';
-function svg(viewBox, size, inner, attrs = {}) {
+function icon(name, size = 24, width = 2.2) {
   const s = document.createElementNS(SVGNS, 'svg');
-  s.setAttribute('viewBox', viewBox); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true');
+  const attrs = { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor',
+    'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
-  s.innerHTML = inner;
+  s.innerHTML = ICONS[name] || ICONS.grid;
   return s;
 }
-const icon = (name, size = 24, width = 2.4) => svg('0 0 24 24', size, ICONS[name],
-  { fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-
-// The dock's own drawings (52 x 52): two inks that overprint plus a dark line. Own drawings, not app logos.
-// Classes: iy = yellow ink, ik = pink ink, in = dark fill, il = dark line, im = overprints what is under it, it = the date.
-const SWORD = '<path d="M50 0 L58 15 V64 H42 V15 Z"></path><rect x="27" y="63" width="46" height="10" rx="5"></rect>' +
-  '<rect x="45" y="72" width="10" height="18"></rect><circle cx="50" cy="94" r="6.5"></circle>';
-const DOCK_ART = {
-  calendar: (day) => '<rect x="7" y="13" width="34" height="32" rx="4" class="ik"></rect><rect x="12" y="7" width="34" height="15" rx="4" class="iy im"></rect>' +
-    `<text x="24" y="40" text-anchor="middle" class="it">${Number(day) || ''}</text>`,
-  tasks: () => '<circle cx="22" cy="29" r="17" class="iy"></circle><circle cx="31" cy="22" r="17" class="ik im"></circle>' +
-    '<path d="M17 26 l7 7 13-15" class="il" stroke-width="4.5"></path>',
-  home: () => '<path d="M5 27 L26 6 L47 27 Z" class="iy"></path><rect x="11" y="22" width="30" height="24" rx="2" class="ik im"></rect>' +
-    '<rect x="22" y="32" width="8" height="14" rx="1" class="in"></rect>',
-  lights: () => '<rect x="18" y="29" width="16" height="17" rx="4" class="ik"></rect><circle cx="26" cy="21" r="16" class="iy im"></circle>' +
-    '<path d="M20 22 q6 -9 12 0" class="il" stroke-width="3"></path>',
-  game: () => '<rect x="11" y="11" width="30" height="30" rx="4" transform="rotate(45 26 26)" class="ik"></rect><circle cx="33" cy="19" r="12" class="iy im"></circle>' +
-    `<g transform="translate(9 9) scale(.34) rotate(45 50 50)" class="in">${SWORD}</g>`,
-  web: () => '<circle cx="26" cy="26" r="20" class="iy"></circle><ellipse cx="26" cy="26" rx="9" ry="20" class="ik im"></ellipse>' +
-    '<path d="M6 26 H46" class="il" stroke-width="3"></path>',
-  video: () => '<circle cx="37" cy="15" r="12" class="iy"></circle><rect x="5" y="13" width="40" height="28" rx="7" class="ik im"></rect>' +
-    '<path d="M20 19 L33 27 L20 35 Z" class="in"></path>',
-  camera: () => '<rect x="29" y="8" width="13" height="10" rx="2" class="iy"></rect><rect x="5" y="15" width="42" height="29" rx="6" class="ik im"></rect>' +
-    '<circle cx="26" cy="30" r="10" class="iy im"></circle><circle cx="26" cy="30" r="4" class="in"></circle>',
-};
-// Which drawing an app gets, from its Android package name. Anything else gets its first letter on a disc.
-function dockArtFor(pkg) {
+// Which drawing a dock app gets, from its Android package name. Simple line drawings, not app logos.
+// Anything else gets its first letter.
+function dockIconFor(pkg) {
   const p = String(pkg).toLowerCase();
   if (p.includes('calendar')) return 'calendar';
   if (p.includes('tasks')) return 'tasks';
   if (p.includes('chromecast') || p.includes('nest')) return 'home';
-  if (p.includes('hue') || p.includes('lighting')) return 'lights';
-  if (p.includes('jagex') || p.includes('runescape')) return 'game';
+  if (p.includes('hue') || p.includes('lighting')) return 'bulb';
+  if (p.includes('jagex') || p.includes('runescape')) return 'sword';
   if (p.includes('youtube')) return 'video';
   if (p.includes('camera')) return 'camera';
-  if (p.includes('chrome') || p.includes('browser') || p.includes('firefox')) return 'web';
+  if (p.includes('chrome') || p.includes('browser') || p.includes('firefox')) return 'globe';
   return '';
 }
-const isGamePkg = (pkg) => dockArtFor(pkg) === 'game';
+const isGamePkg = (pkg) => dockIconFor(pkg) === 'sword';
 
 // ---------- Android app (home-screen shell) ----------
 // When the hub runs inside the Tablet Hub Android app, window.HubNative exists and does what a
@@ -115,11 +100,9 @@ function dayLabel(d) {
 
 // ---------- Settings ----------
 const DEFAULTS = {
-  name: '',
   clientId: '',
   lat: '', lon: '', units: 'fahrenheit',
   autoDim: true,
-  grain: true,
   apps: [
     'Calendar | app | com.google.android.calendar',
     'Tasks | app | com.google.android.apps.tasks',
@@ -153,7 +136,7 @@ function loadSettings() {
     const split = PC.splitRuns(saved.presets);
     saved.presets = split.presets; saved.runs = split.runs;
   }
-  delete saved.accent; delete saved.scenes; // the old look's settings
+  delete saved.accent; delete saved.scenes; // settings of the first look
   return Object.assign({}, DEFAULTS, saved);
 }
 let S = loadSettings();
@@ -163,10 +146,8 @@ const CLIENT_ID = '339941377198-heglhric22g8db05rqmuqml5eg6cb1on.apps.googleuser
 S.clientId = CLIENT_ID;
 const lines = (txt) => String(txt || '').split('\n').map((l) => l.split('|').map((p) => p.trim())).filter((p) => p[0]);
 
-function applyLook() { root.classList.toggle('no-grain', S.grain === false); }
-
-// ---------- Fit the print to the screen ----------
-// The page is drawn at a fixed size and scaled as one piece, so the poster looks the same on any screen.
+// ---------- Fit the faceplate to the screen ----------
+// The screen is drawn at a fixed size and scaled as one piece, so it looks the same on any screen.
 // Lying down it is 1280 wide and 720 to 880 tall; standing up it is 800 wide and 1180 to 1420 tall.
 let page = 0; let fitW = 0; let fitH = 0; let fitScale = 1;
 function fit() {
@@ -178,47 +159,63 @@ function fit() {
   let s = vw / W; let H = vh / s;
   if (H < minH) { H = minH; s = vh / H; } else if (H > maxH) H = maxH;
   root.classList.toggle('port', port);
-  root.style.setProperty('--cut', (port ? 0 : Math.max(0, 800 - H)) + 'px'); // how far short of the 800 design height
   const st = $('stage').style;
   st.width = W + 'px'; st.height = H + 'px';
   st.transform = `translate(${(vw - W * s) / 2}px, ${(vh - H * s) / 2}px) scale(${s})`;
   fitScale = s; setKeyboard(0);
   const pages = $('pages'); pages.scrollLeft = page * pages.clientWidth;
-  fitClock();
+  fitClock(); renderRuler(); renderTasks(); renderOutlook();
 }
 const isTyping = () => !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
 // How much of the page the on-screen keyboard covers, in design pixels. The Notes page uses it to keep the last line in view.
 function setKeyboard(px) { root.style.setProperty('--kb', Math.round(Math.max(0, px) / fitScale) + 'px'); }
-// A four-digit time (10:05) is wider than the space the poster gives the clock, so it is scaled down to fit.
-// Widths are in design pixels: 590 lying down (up to the Today column), 744 standing up (the full sheet).
+// A four-digit time (12:47) is wider than a three-digit one. If it would not fit its module, the clock is scaled down to fit.
 function fitClock() {
-  const c = $('clock'); const max = root.classList.contains('port') ? 744 : 590;
-  const w = c.offsetWidth; // the unscaled width
-  root.style.setProperty('--clockfit', w > max ? (max / w).toFixed(3) : '1');
+  const c = $('clock'); root.style.setProperty('--clockfit', '1');
+  const max = c.parentElement.clientWidth - 64; // the module's width less its 32 px padding on each side
+  const w = c.offsetWidth;
+  if (w > max && max > 0) root.style.setProperty('--clockfit', (max / w).toFixed(3));
 }
 
-// ---------- Clock, greeting, day or night ----------
+// ---------- Clock and the day ruler ----------
 let sun = {};        // { rise, set, next } as Dates, from the weather service
-let wxCode = null;   // today's weather code, for the snow and rain marks
-let lastMinute = -1; let lastDate = -1; let lastMarks = '';
+let lastMinute = -1; let lastDate = -1;
 function tickClock(force) {
   const now = new Date();
   const minute = now.getHours() * 60 + now.getMinutes();
   if (!force && minute === lastMinute) return;
   lastMinute = minute;
-  const clock = PC.clockText(now);
-  $('clock').textContent = clock; $('clockGhost').textContent = clock; $('dockClock').textContent = clock;
+  $('clockT').textContent = PC.clockText(now); $('clockAp').textContent = now.getHours() < 12 ? 'AM' : 'PM';
   fitClock();
-  $('dayName').textContent = PC.dayName(now);
-  $('greet').textContent = PC.greetLine(now, S.name);
-  $('edition').textContent = PC.edition(now);
-  const night = PC.isNight(now, sun.rise, sun.set);
-  root.classList.toggle('night', night);
+  $('dateLine').textContent = PC.shortDate(now);
   document.body.classList.toggle('dimmed', !!S.autoDim && (now.getHours() >= 22 || now.getHours() < 6));
-  if (now.getDate() !== lastDate) { lastDate = now.getDate(); renderDock(); }
-  renderMarks();
+  if (now.getDate() !== lastDate) { lastDate = now.getDate(); renderOutlook(); }
   renderToday();
   renderRuns();
+}
+// The ruler's fixed marks: a tick every half hour from 6 am to midnight, a label every two hours.
+// Position along the ruler in percent = (hour - 6) / 18 x 100.
+function initRuler() {
+  const box = $('rulerTicks');
+  for (let h = 6; h <= 24; h += 0.5) {
+    const left = `left:${((h - 6) / 18 * 100).toFixed(3)}%`;
+    box.append(el('i', { class: h % 1 ? '' : 'h', style: left }));
+    if (h % 2 === 0) box.append(el('em', { style: left }, h === 6 ? '6 am' : h === 12 ? 'noon' : h === 18 ? '6 pm' : String(h % 12 || 12)));
+  }
+}
+function renderRuler() {
+  const now = new Date();
+  const wide = $('ruler').clientWidth || 820;
+  const blocks = $('rulerBlocks'); blocks.replaceChildren();
+  for (const b of PC.rulerBlocks(events, now)) {
+    const px = b.width / 100 * wide;
+    const roomy = px >= 36 && !b.past; // a block narrower than 36 px shows no name; a long name is cut with "..."
+    blocks.append(el('b', { class: (b.past ? 'past ' : '') + (!roomy ? 'tight' : px < 60 ? 'snug' : ''), style: `left:${b.left.toFixed(3)}%;width:${b.width.toFixed(3)}%`, title: b.name }, roomy ? b.name : null));
+  }
+  const s = $('rulerSun'); s.hidden = !sun.set;
+  if (sun.set) s.style.left = PC.rulerPct(sun.set, now).toFixed(3) + '%';
+  $('rulerNow').style.left = PC.rulerPct(now, now).toFixed(3) + '%';
+  $('rulerTime').textContent = PC.clockText(now);
 }
 
 // ---------- Battery ----------
@@ -228,7 +225,7 @@ async function initBattery() {
     const b = await navigator.getBattery();
     const show = () => {
       const chip = $('battery'); chip.hidden = false;
-      chip.replaceChildren(icon(b.charging ? 'bolt' : 'battery', 22), `${Math.round(b.level * 100)}%`);
+      chip.replaceChildren(icon(b.charging ? 'bolt' : 'battery', 20), `${Math.round(b.level * 100)}%`);
     };
     show(); b.addEventListener('levelchange', show); b.addEventListener('chargingchange', show);
   } catch { /* not available */ }
@@ -236,7 +233,7 @@ async function initBattery() {
 
 // ---------- Weather (Open-Meteo: free, no account, no key) ----------
 async function loadWeather() {
-  if (!S.lat || !S.lon) { $('wxLine').textContent = 'Set a weather location in Settings.'; return; }
+  if (!S.lat || !S.lon) return renderWeather(null);
   const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(S.lat) +
     '&longitude=' + encodeURIComponent(S.lon) +
     '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset' +
@@ -248,50 +245,46 @@ async function loadWeather() {
 }
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const asDate = (s) => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d : null; };
+let weather = null;
 function renderWeather(w) {
   const now = new Date();
   const i = w && w.daily && w.daily.time ? w.daily.time.indexOf(ymd(now)) : -1;
   if (i < 0 || !w.current) { // nothing saved, or what is saved is from another day
-    sun = {}; wxCode = null; $('wxLine').textContent = 'No weather yet.';
+    sun = {}; weather = null;
+    $('wxLine').textContent = S.lat && S.lon ? 'No weather yet' : 'Set weather in Settings';
   } else {
-    const d = w.daily;
+    const d = w.daily; weather = w;
     sun = { rise: asDate(d.sunrise && d.sunrise[i]), set: asDate(d.sunset && d.sunset[i]), next: asDate(d.sunrise && d.sunrise[i + 1]) };
-    wxCode = w.current.weather_code;
-    $('wxLine').textContent = PC.weatherLine(w.current.temperature_2m, wxCode, now, sun.rise, sun.set, sun.next);
+    $('wxLine').textContent = `${Math.round(w.current.temperature_2m)}° ${PC.weatherWord(w.current.weather_code)}`;
   }
+  renderOutlook();
   tickClock(true);
 }
-// The weather is printed into the picture: snow is dots, rain is strokes. A clear night gets a few stars.
-// Places are in design pixels inside the picture: [across, down]. Upper ones hang from the top edge, lower ones sit on the bottom edge.
-const MARKS_LAND = [[690, 318], [610, 330], [1160, 120], [1190, 300], [1100, 50], [560, 440], [470, 430], [250, 440], [120, 470], [590, 468]];
-const MARKS_PORT = [[90, 470], [170, 560], [60, 640], [240, 420], [700, 300], [640, 250], [730, 420], [420, 400], [300, 690], [120, 720], [480, 850], [250, 830]];
-function renderMarks() {
-  const kind = PC.marksFor(wxCode);
-  const mode = kind !== 'none' ? kind : root.classList.contains('night') ? 'stars' : 'none';
-  if (mode === lastMarks) return;
-  lastMarks = mode;
-  const box = $('marks'); box.replaceChildren();
-  if (mode === 'none') return;
-  const add = (pts, cls, height, split) => pts.forEach(([x, y], n) => {
-    const size = mode === 'stars' ? 4 + (n % 3) : 7 + (n % 3) * 2;
-    let css = `left:${x}px;` + (y < split ? `top:${y}px;` : `bottom:${height - y}px;`);
-    if (mode !== 'rain') css += `width:${size}px;height:${size}px;`;
-    box.append(el('i', { class: cls + (mode === 'rain' ? ' rain' : ''), style: css }));
-  });
-  add(MARKS_LAND, 'm-land', 672, 350);
-  add(MARKS_PORT, 'm-port', 1132, 700);
+// Today and the next two days (one fewer standing up, where the module is shorter), and the next sunrise or sunset.
+function renderOutlook() {
+  const now = new Date();
+  const ul = $('outlook'); ul.replaceChildren();
+  for (const r of PC.outlook(weather, now, root.classList.contains('port') ? 2 : 3)) {
+    ul.append(el('li', {}, el('span', { class: 'd' }, r.day), el('span', { class: 'w' }, r.word), el('span', { class: 'hi' }, r.hi + '°'), el('span', { class: 'lo' }, r.lo + '°')));
+  }
+  if (!ul.children.length) ul.append(el('li', { class: 'empty' }, S.lat && S.lon ? 'No weather yet.' : 'Set a weather location in Settings.'));
+  let line = '';
+  if (sun.rise && now < sun.rise) line = 'Sunrise ' + PC.timeText(sun.rise);
+  else if (sun.set && now < sun.set) line = 'Sunset ' + PC.timeText(sun.set);
+  else if (sun.next) line = 'Sunrise ' + PC.timeText(sun.next);
+  $('sunLine').textContent = line;
 }
 
 // ---------- Pages: tabs and swipe ----------
+const LAST_PAGE = 2;
 function setPage(i) {
   page = i; store.set('page', i);
   document.querySelectorAll('.tab[data-page]').forEach((t) => {
     const on = +t.dataset.page === i; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  root.classList.toggle('game', i === 3);  // Game mode has its own inks
-  root.classList.toggle('inner', i > 0);   // the dock shows the clock on every page but Today
-  if (i === 2) renderTimers();
-  if (i === 3) renderRuns();
+  if (i === 0) { renderTimers(); loadLights(); }
+  if (i === 2) renderRuns();
+  updateBadges();
 }
 function initPages() {
   const pages = $('pages');
@@ -302,7 +295,7 @@ function initPages() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => { const i = Math.round(pages.scrollLeft / pages.clientWidth); if (i !== page) setPage(i); });
   });
-  setPage(Math.min(3, Math.max(0, store.get('page', 0) | 0)));
+  setPage(Math.min(LAST_PAGE, Math.max(0, store.get('page', 0) | 0)));
   go(page, false);
   initPages.go = go;
 }
@@ -383,18 +376,25 @@ async function gapi(url, opts = {}) {
   if (!r.ok) throw new Error('Google said ' + r.status);
   return r.status === 204 ? null : r.json();
 }
-// The notice under Today. It only shows when the data is not live.
+// Top right: whether the calendar and to-dos are live. A second, fuller line sits under the clock when they are not.
 function updateSync() {
-  const c = $('syncState');
-  if (live()) { c.hidden = true; return; }
-  c.hidden = false;
+  const c = $('syncState'); const note = $('syncNote');
+  const dot = (off) => el('i', { class: 'dot' + (off ? ' off' : '') });
+  if (live()) {
+    c.replaceChildren(dot(false), 'Google live'); note.hidden = true;
+    c.onclick = () => { toast('Checking for new data'); refreshAll(); loadWeather(); loadLights(); checkForUpdate(true); };
+    return;
+  }
+  note.hidden = false;
   if (store.get('everSignedIn')) {
     const at = store.get('syncedAt', 0);
-    c.textContent = at ? `Last checked ${PC.timeText(new Date(at))}. Tap to reconnect.` : 'Tap to reconnect Google.';
-    c.onclick = () => signIn(!NATIVE);
+    c.replaceChildren(dot(true), 'Reconnect');
+    note.textContent = at ? `Last checked ${PC.timeText(new Date(at))}. Tap to reconnect.` : 'Tap to reconnect Google.';
+    c.onclick = note.onclick = () => signIn(!NATIVE);
   } else {
-    c.textContent = 'Sample data. Tap to connect Google.';
-    c.onclick = () => signIn();
+    c.replaceChildren(dot(true), 'Sample data');
+    note.textContent = 'Sample data. Tap to connect Google.';
+    c.onclick = note.onclick = () => signIn();
   }
 }
 
@@ -441,7 +441,7 @@ async function loadCalendar() {
   }
   renderAgenda();
 }
-// The full list (next 7 days), shown when you tap "Today".
+// The full list (next 7 days), shown when you tap the date.
 function renderAgenda() {
   const list = $('agenda'); list.replaceChildren();
   const now = new Date(); let lastDay = '';
@@ -455,19 +455,13 @@ function renderAgenda() {
   }
   renderToday();
 }
-// The Today block in the sun, and the highlighted "what's next" line under the date.
+// Under the clock: what is next, then the two things after it. The ruler shows the same day as blocks.
 function renderToday() {
   const now = new Date();
-  $('nextLine').textContent = PC.nextLine(events, now);
-  const t = PC.todayRows(events, now, 3);
-  const ol = $('todayRows'); ol.replaceChildren();
-  for (const r of t.rows) {
-    ol.append(el('li', { class: (r.past ? 'past' : '') + (r.hot ? ' hot' : '') }, el('span', { class: 't' }, r.time), el('span', { class: 'n' }, r.name)));
-  }
-  if (!t.rows.length) ol.append(el('li', { class: 'empty' }, 'Nothing on. The day is yours.'));
-  const more = $('todayMore'); more.hidden = !t.more; more.textContent = `+${t.more} more today`;
-  const later = PC.laterLine(events, now); const ll = $('laterLine'); ll.hidden = !later;
-  if (later) ll.replaceChildren(el('b', {}, later.day), ` ${later.time ? later.time + ' ' : ''}${later.name}`);
+  const p = PC.nextParts(events, now);
+  $('nextTitle').textContent = p.title; $('nextSub').textContent = p.sub;
+  $('thenRows').replaceChildren(...PC.thenRows(events, now, 2).map((r) => el('li', {}, el('span', { class: 'w' }, r.when), el('span', { class: 'n' }, r.name))));
+  renderRuler();
 }
 
 // ---------- Tasks ----------
@@ -501,34 +495,45 @@ async function loadTasks() {
   } catch { /* keep what we have */ }
   renderTasks();
 }
+function dueText(due) {
+  const diff = PC.dayDiff(new Date(), new Date(due.slice(0, 10) + 'T12:00'));
+  return diff < 0 ? 'Late' : diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : PC.shortDate(new Date(due.slice(0, 10) + 'T12:00'));
+}
 function renderTasks() {
   const open = tasks.filter((t) => t.status !== 'completed');
-  // On the print: the first three still to do.
-  const rows = $('todoRows'); rows.replaceChildren();
-  for (const t of open.slice(0, 3)) {
-    const li = el('li', {}, el('button', { type: 'button', 'aria-label': 'Mark done: ' + t.title, onclick: () => {
+  const doneRecent = tasks.filter((t) => t.status === 'completed').slice(0, 5);
+  // On the screen: as many rows as the module has room for (50 px each). Open ones first, then recently done ones.
+  const rows = $('todoRows'); const more = $('todoMore');
+  rows.replaceChildren(); more.hidden = true;
+  let room = Math.max(1, Math.floor(rows.clientHeight / 50));
+  if (open.length > room) { more.hidden = false; room = Math.max(1, Math.floor(rows.clientHeight / 50)); more.textContent = `+${open.length - room} more`; }
+  for (const t of [...open, ...doneRecent].slice(0, room)) {
+    const done = t.status === 'completed';
+    const li = el('li', { class: done ? 'done' : '' }, el('button', { type: 'button', 'aria-label': (done ? 'Mark not done: ' : 'Mark done: ') + t.title, onclick: () => {
+      if (done) return toggleTask(t);
       if (li.classList.contains('done')) return;
-      li.classList.add('done'); li.querySelector('.box').append(icon('tick', 16, 4)); // show the tick for a moment, then it leaves the list
+      li.classList.add('done'); li.querySelector('.sq').append(icon('tick', 18, 3.4)); // show the tick for a moment before the list reorders
       setTimeout(() => toggleTask(t), 450);
-    } }, el('span', { class: 'box' }), el('span', { class: 'n' }, t.title)));
+    } }, el('span', { class: 'sq' }, done ? icon('tick', 18, 3.4) : null), el('span', { class: 'n' }, t.title),
+    !done && t.due ? el('span', { class: 'due' }, dueText(t.due)) : null));
     rows.append(li);
   }
-  if (!open.length) rows.append(el('li', { class: 'empty' }, 'All done. Nice.'));
-  const more = $('todoMore'); more.hidden = open.length <= 3; more.textContent = `+${open.length - 3} more`;
+  if (!tasks.length) rows.append(el('li', { class: 'empty' }, 'Nothing to do. Tap Add to start a list.'));
+  $('todoCount').textContent = open.length ? `${open.length} open` : tasks.length ? 'All done' : '';
   // In the sheet: the whole list.
   const sel = $('taskList'); sel.replaceChildren(...taskLists.map((l) => el('option', { value: l.id }, l.title)));
   sel.value = listId;
   const ul = $('tasks'); ul.replaceChildren();
-  const doneRecent = tasks.filter((t) => t.status === 'completed').slice(0, 5);
   for (const t of [...open, ...doneRecent]) {
     const done = t.status === 'completed';
     ul.append(el('li', { class: 'task' + (done ? ' done' : '') },
-      el('button', { class: 'check', type: 'button', 'aria-label': done ? 'Mark not done' : 'Mark done', onclick: () => toggleTask(t) }, done ? icon('tick', 18, 4) : null),
+      el('button', { class: 'check', type: 'button', 'aria-label': done ? 'Mark not done' : 'Mark done', onclick: () => toggleTask(t) }, done ? icon('tick', 18, 3.4) : null),
       el('span', { class: 'tt' }, t.title),
-      t.due ? el('span', { class: 'due' }, dayLabel(new Date(t.due.slice(0, 10) + 'T12:00'))) : null));
+      t.due && !done ? el('span', { class: 'due' }, dueText(t.due)) : null));
   }
   if (!open.length) ul.prepend(el('li', { class: 'task muted' }, 'All done. Nice.'));
 }
+
 async function toggleTask(t) {
   const done = t.status !== 'completed';
   t.status = done ? 'completed' : 'needsAction'; renderTasks();
@@ -567,7 +572,7 @@ function initNotes() {
   });
   // Voice notes with the browser's speech recognition (Chrome on Android supports it)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $('micBtn'); mic.append(icon('mic', 30));
+  const mic = $('micBtn'); mic.prepend(icon('mic', 20));
   const addSaid = (said) => {
     const now = new Date();
     const stamp = `${PC.dayName(now).slice(0, 3)} ${PC.timeText(now)}`;
@@ -582,7 +587,7 @@ function initNotes() {
     });
     return;
   }
-  if (!SR) { mic.parentElement.hidden = true; return; }
+  if (!SR) { mic.hidden = true; return; }
   let rec = null;
   const listening = (on) => {
     mic.classList.toggle('on', on); mic.setAttribute('aria-label', on ? 'Stop listening' : 'Say a note');
@@ -642,7 +647,7 @@ async function pushNotes() {
   } catch { $('notesState').textContent = 'Saved on tablet (sync paused)'; }
 }
 
-// ---------- Home buttons and the dock ----------
+// ---------- Home keys and the dock ----------
 // An Android "intent" link opens an installed app by its package name.
 const appLink = (pkg) => `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${encodeURIComponent(pkg)};end`;
 function openApp(e, pkg) {
@@ -650,15 +655,18 @@ function openApp(e, pkg) {
   e.preventDefault();
   if (!NATIVE.launchApp(pkg)) toast('That app is not installed');
 }
-const HOME_ICONS = { lights: 'bulb', heat: 'thermo', camera: 'camera' };
+const appKey = (pkg, cls, ...kids) => el('a', { class: cls, href: appLink(pkg), onclick: (e) => openApp(e, pkg) }, ...kids);
+const HOME_ICONS = { heat: 'thermo', camera: 'cam' };
+let lightsPkg = ''; // the lights app named in the Home keys setting: the Lights module can open it
 function renderHome() {
-  const box = $('homeBtns'); box.replaceChildren();
+  const box = $('homeBtns'); box.replaceChildren(); lightsPkg = '';
   for (const [name, kind, pkg] of lines(S.home)) {
     if (!pkg) continue;
-    box.append(el('a', { class: 'pill', href: appLink(pkg), onclick: (e) => openApp(e, pkg) }, icon(HOME_ICONS[kind] || 'home', 22), name));
+    if (kind === 'lights') { lightsPkg = lightsPkg || pkg; continue; } // lights have their own faders now
+    box.append(appKey(pkg, 'key', icon(HOME_ICONS[kind] || 'home', 20), name));
   }
-  // Until the hub can switch lights and set the heat itself, say plainly what these buttons do.
-  $('homeNote').textContent = box.children.length ? 'For now these open the Hue and Google Home apps.' : 'Add home buttons in Settings.';
+  // Until the hub can set the heat and show the cameras itself, say plainly what these keys do.
+  $('homeNote').textContent = box.children.length ? 'For now these keys open their apps.' : '';
 }
 function renderDock() {
   const la = $('launch'); la.replaceChildren();
@@ -667,13 +675,12 @@ function renderDock() {
     if (!pkg) continue;
     if (!game && isGamePkg(pkg)) game = { name, pkg };
     if (la.children.length >= 8) continue;
-    const art = dockArtFor(pkg);
-    const a = el('a', { class: 'app', href: appLink(pkg), title: name, 'aria-label': name, onclick: (e) => openApp(e, pkg) });
-    if (art) a.append(svg('0 0 52 52', 52, DOCK_ART[art](new Date().getDate())));
-    else a.append(el('span', { class: 'letter' }, name.slice(0, 1).toUpperCase()));
+    const art = dockIconFor(pkg);
+    const a = appKey(pkg, 'key', art ? icon(art, 24) : el('span', { class: 'letter' }, name.slice(0, 1).toUpperCase()));
+    a.title = name; a.setAttribute('aria-label', name);
     la.append(a);
   }
-  // The big Play disc in Game mode opens the first game in the dock list.
+  // The big Play key in Game mode opens the first game in the dock list.
   const play = $('playBtn');
   if (game) {
     play.href = appLink(game.pkg); play.onclick = (e) => openApp(e, game.pkg);
@@ -688,6 +695,8 @@ function renderDock() {
 let timers = store.get('timers', []) || []; // { id, name, end, total, rang, kind } where kind 'run' is a game run
 const saveTimers = () => store.set('timers', timers);
 const minsText = (m) => { const h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`; };
+// How far along a timer is, for its bar: share gone = 1 - left / total, as a percent.
+const gonePct = (left, total) => (total > 0 ? Math.min(100, Math.max(0, (1 - left / total) * 100)) : 100).toFixed(1) + '%';
 let audioCtx = null;
 function chime() {
   try {
@@ -707,9 +716,9 @@ function renderPresets() {
   const p = $('presets'); p.replaceChildren();
   for (const [name, mins] of lines(S.presets)) {
     const m = parseFloat(mins); if (!(m > 0)) continue;
-    p.append(el('button', { class: 'pill', type: 'button', onclick: () => startTimer(name, m) }, name, el('small', {}, minsText(m))));
+    p.append(el('button', { class: 'key', type: 'button', 'aria-label': `Start ${name}, ${minsText(m)}`, onclick: () => startTimer(name, m) }, name, el('small', {}, minsText(m).replace(' min', ''))));
   }
-  if (!p.children.length) p.append(el('button', { class: 'pill', type: 'button', onclick: openSettings }, 'Add timer presets in Settings'));
+  if (!p.children.length) p.append(el('button', { class: 'key', type: 'button', onclick: openSettings }, 'Add timer presets in Settings'));
 }
 function startTimer(name, mins, kind) {
   if (kind === 'run') timers = timers.filter((t) => !(t.kind === 'run' && t.name === name)); // one of each run at a time
@@ -717,53 +726,51 @@ function startTimer(name, mins, kind) {
   saveTimers(); renderTimers(); renderRuns(); updateBadges(); toast(`${name} started`);
 }
 function dropTimer(id) { timers = timers.filter((x) => x.id !== id); saveTimers(); renderTimers(); renderRuns(); updateBadges(); }
-// Each timer is two discs. They start apart and slide together; when they line up exactly, it is done.
-// The pink disc sits `reach` pixels away at the start, scaled by the share of time still left: offset = reach x left / total.
-function markStyle(left, total, reach, dx, dy) {
-  const d = total > 0 ? reach * Math.min(1, Math.max(0, left / total)) : 0;
-  return `transform:translate(${(dx * d).toFixed(1)}px,${(dy * d).toFixed(1)}px)`;
-}
 function renderTimers() {
   const ul = $('timers'); ul.replaceChildren();
   const now = Date.now();
   const mine = timers.filter((t) => t.kind !== 'run');
   for (const t of mine) {
     const left = Math.max(0, t.end - now);
-    ul.append(el('li', { class: 'trow' + (left ? '' : ' done'), 'data-id': t.id },
-      el('span', { class: 'mark' }, el('i', { class: 'p', style: markStyle(left, t.total, 40, 0.78, 0.62) }), el('i', { class: 'y' })),
+    ul.append(el('li', { class: left ? '' : 'done', 'data-id': t.id },
+      el('span', { class: 'tn' }, t.name),
       el('span', { class: 'time' }, left ? PC.leftClock(left) : 'Done'),
-      el('div', { class: 'what' }, el('div', { class: 'tname' }, t.name), el('div', { class: 'tends' }, (left ? 'ends ' : 'ended ') + PC.timeText(new Date(t.end)))),
-      el('button', { class: 'pill', type: 'button', onclick: () => dropTimer(t.id) }, left ? 'Stop' : 'Clear')));
+      el('button', { class: 'key', type: 'button', 'aria-label': (left ? 'Stop ' : 'Clear ') + t.name, onclick: () => dropTimer(t.id) }, icon('x', 20)),
+      el('div', { class: 'bar' }, el('i', { style: `--p:${gonePct(left, t.total)}` }))));
   }
-  if (!mine.length) ul.append(el('li', { class: 'empty' }, 'No timers running. Tap one below to start it.'));
+  if (!mine.length) ul.append(el('li', { class: 'empty' }, 'None running. Tap one to start it.'));
+  const going = mine.filter((t) => t.end > now).length;
+  $('timerCount').textContent = going ? `${going} running` : '';
 }
 function renderRuns() {
-  const ul = $('runs'); if (!ul) return;
-  ul.replaceChildren();
-  const now = Date.now();
+  const ul = $('runs'); ul.replaceChildren();
+  const now = Date.now(); let ready = 0;
   for (const [name, mins] of lines(S.runs)) {
     const m = parseFloat(mins); if (!(m > 0)) continue;
     const t = timers.find((x) => x.kind === 'run' && x.name === name);
     const left = t ? Math.max(0, t.end - now) : 0;
     const state = !t ? 'idle' : left ? 'going' : 'ready';
+    if (state === 'ready') ready++;
     const words = state === 'idle' ? `Takes ${minsText(m)}` : state === 'going' ? `${PC.leftWords(left)} left, ready ${PC.timeText(new Date(t.end))}` : 'Ready now';
-    ul.append(el('li', { class: 'trow' },
-      el('span', { class: 'mark' }, el('i', { class: 'p', style: state === 'idle' ? markStyle(1, 1, 26, 1, 0.5) : markStyle(left, t.total, 26, 1, 0.5) }), el('i', { class: 'y' })),
-      el('div', { class: 'what' }, el('div', { class: 'tname' }, name), el('div', { class: 'tends' + (state === 'ready' ? ' ready' : '') }, words)),
-      el('button', { class: 'pill' + (state === 'going' ? '' : ' fill'), type: 'button', onclick: () => (state === 'going' ? dropTimer(t.id) : startTimer(name, m, 'run')) },
-        state === 'idle' ? 'Start' : state === 'going' ? 'Stop' : 'Start again')));
+    ul.append(el('li', {},
+      el('div', {}, el('div', { class: 'rn' }, name), el('div', { class: 'rs' + (state === 'ready' ? ' ready' : '') }, words)),
+      el('button', { class: 'key' + (state === 'going' ? '' : ' on'), type: 'button', onclick: () => (state === 'going' ? dropTimer(t.id) : startTimer(name, m, 'run')) },
+        state === 'idle' ? 'Start' : state === 'going' ? 'Stop' : 'Start again'),
+      el('div', { class: 'bar' }, el('i', { style: `--p:${state === 'idle' ? '0%' : gonePct(left, t.total)}` }))));
   }
   if (!ul.children.length) ul.append(el('li', { class: 'empty' }, 'No runs yet. Add them in Settings.'));
+  $('runCount').textContent = ready ? `${ready} ready` : '';
 }
+// Small counts on the tabs: timers running (shown while you are on another page) and game runs that are ready.
 function updateBadges() {
   const now = Date.now();
   const going = timers.filter((t) => t.kind !== 'run' && t.end > now).length;
   const ready = timers.filter((t) => t.kind === 'run' && t.end <= now).length;
-  const tb = $('timerBadge'); tb.hidden = !going; tb.textContent = going;
+  const tb = $('timerBadge'); tb.hidden = !going || page === 0; tb.textContent = going;
   const rb = $('runBadge'); rb.hidden = !ready; rb.textContent = ready;
 }
-// Once a second: ring anything that just finished. The Timers page is only redrawn while it is showing,
-// and then only its numbers and discs change, so a tap on Stop is never lost.
+// Once a second: ring anything that just finished. The timer rows are only touched while Today is showing,
+// and then only their numbers and bars change, so a tap on a key is never lost.
 function tickTimers() {
   const now = Date.now(); let rang = false;
   for (const t of timers) {
@@ -773,35 +780,233 @@ function tickTimers() {
     }
   }
   if (rang) { saveTimers(); renderTimers(); renderRuns(); updateBadges(); return; }
-  if (page !== 2 || document.hidden) return;
-  for (const row of $('timers').querySelectorAll('.trow:not(.done)')) {
+  if (page !== 0 || document.hidden) return;
+  for (const row of $('timers').querySelectorAll('li[data-id]:not(.done)')) {
     const t = timers.find((x) => String(x.id) === row.dataset.id); if (!t) continue;
     const left = Math.max(0, t.end - now);
     row.querySelector('.time').textContent = PC.leftClock(left);
-    row.querySelector('.mark .p').style.cssText = markStyle(left, t.total, 40, 0.78, 0.62);
+    row.querySelector('.bar i').style.setProperty('--p', gonePct(left, t.total));
   }
+}
+
+// ---------- Lights (Philips Hue bridge on the home Wi-Fi) ----------
+// The tablet app can send one request at a time to an address on the home network (HubNative.hue). The hub uses the
+// bridge's local API, version 1: the key the bridge hands out at pairing is part of the address, so no extra headers are needed.
+//   pair:   POST https://<bridge>/api                         { devicetype }   after pressing the bridge's button
+//   rooms:  GET  https://<bridge>/api/<key>/groups
+//   set:    PUT  https://<bridge>/api/<key>/groups/<id>/action { on, bri }     (group 0 is every light)
+// The bridge address and key stay on this tablet (hub.hue). Nothing about the lights is sent anywhere else.
+const CAN_HUE = !!(NATIVE && NATIVE.hue);
+let hue = store.get('hue', null);   // { ip, user } once paired
+let rooms = null;                    // [{ id, name, on, bri }] once the bridge has answered
+let lightsState = 'idle';            // 'browser' | 'unpaired' | 'loading' | 'ok' | 'error'
+let lightsError = '';
+let dragRoom = null;                 // the room whose fader a finger is on
+const holdUntil = {};                // room id -> until when a bridge report must not overwrite what was just set here
+const sentAt = {}; const sendTimer = {};
+const HUE_GAP_MS = 1000;             // Philips asks for about one room command a second at most
+
+async function hueCall(method, path, body, ip) {
+  const call = nativeCall('hue', method, `https://${ip || hue.ip}/api${path}`, body ? JSON.stringify(body) : '');
+  const quiet = new Promise((res) => setTimeout(() => res({ ok: false, error: 'no answer' }), 13000));
+  const r = await Promise.race([call, quiet]);
+  let data = null;
+  try { data = JSON.parse(r.body); } catch { /* not JSON, or nothing came back */ }
+  const fault = PC.hueFault(data);
+  if (fault) { const e = new Error(fault.description); e.type = fault.type; throw e; }
+  if (!r.ok || data == null) throw new Error(r.error || (r.status ? 'the bridge answered ' + r.status : 'no answer'));
+  return data;
+}
+async function loadLights() {
+  if (!CAN_HUE) { lightsState = 'browser'; return renderLights(); }
+  if (!hue) { lightsState = 'unpaired'; return renderLights(); }
+  if (loadLights.busy) return;
+  loadLights.busy = true;
+  if (!rooms) { lightsState = 'loading'; renderLights(); }
+  try {
+    const fresh = PC.hueRooms(await hueCall('GET', `/${hue.user}/groups`));
+    const now = Date.now();
+    // A room just changed here keeps what was set until the bridge has had time to catch up.
+    rooms = fresh.map((r) => (holdUntil[r.id] > now && rooms && rooms.find((x) => x.id === r.id)) || r);
+    lightsState = 'ok'; lightsError = '';
+  } catch (e) {
+    if (e.type === 1) { // the bridge no longer knows this key
+      hue = null; store.set('hue', null); rooms = null; lightsState = 'unpaired'; lightsError = 'The bridge no longer knows this tablet. Connect it again.';
+    } else { lightsError = e.message; if (!rooms) lightsState = 'error'; }
+  }
+  loadLights.busy = false;
+  renderLights(); renderHueStatus();
+}
+const roomPct = (r) => (r.on ? PC.briToPct(r.bri) : 0);
+function paintFader(f, r) {
+  const pct = roomPct(r);
+  const val = f.querySelector('.val'); val.textContent = r.on ? pct : 'Off'; val.classList.toggle('off', !r.on);
+  const track = f.querySelector('.track'); track.style.setProperty('--p', pct + '%');
+  track.setAttribute('aria-valuenow', pct); track.setAttribute('aria-valuetext', r.on ? pct + ' percent' : 'Off');
+  const key = f.querySelector('.key'); key.classList.toggle('on', r.on); key.lastChild.textContent = r.on ? 'On' : 'Off';
+  key.setAttribute('aria-pressed', r.on ? 'true' : 'false');
+}
+function paintCount() {
+  const on = rooms ? rooms.filter((r) => r.on).length : 0;
+  $('lightsCount').textContent = lightsState === 'ok' && rooms.length ? `${on} of ${rooms.length} on` : '';
+}
+// Send a room's current state to the bridge, no more often than once a second. What goes out is whatever the
+// fader shows at that moment, so the last position always arrives.
+function queueRoom(r) {
+  holdUntil[r.id] = Date.now() + 5000;
+  clearTimeout(sendTimer[r.id]);
+  sendTimer[r.id] = setTimeout(() => sendRoom(r), Math.max(0, (sentAt[r.id] || 0) + HUE_GAP_MS - Date.now()));
+}
+async function sendRoom(r) {
+  sentAt[r.id] = Date.now(); holdUntil[r.id] = Date.now() + 5000;
+  try { await hueCall('PUT', `/${hue.user}/groups/${r.id}/action`, r.on ? { on: true, bri: r.bri } : { on: false }); }
+  catch (e) { holdUntil[r.id] = 0; toast('The lights did not answer: ' + e.message, 5000); loadLights(); }
+}
+function setRoomLevel(f, r, pct) {
+  if (pct <= 0) r.on = false; else { r.on = true; r.bri = PC.pctToBri(pct); }
+  paintFader(f, r); paintCount(); queueRoom(r);
+}
+function buildFader(r) {
+  const track = el('div', { class: 'track', role: 'slider', tabindex: '0', 'aria-orientation': 'vertical', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': r.name + ' brightness' },
+    ...[0, 25, 50, 75, 100].map((p) => el('span', { class: 'tk', style: `bottom:${p}%` })), el('div', { class: 'fill' }), el('div', { class: 'cap' }));
+  const key = el('button', { class: 'key', type: 'button', 'aria-label': r.name + ' on or off', onclick: () => { r.on = !r.on; paintFader(f, r); paintCount(); queueRoom(r); } }, el('span', { class: 'led' }), 'On');
+  const f = el('div', { class: 'fader' }, el('div', { class: 'val' }), track, el('div', { class: 'rname' }, r.name), key);
+  // Dragging: the level is how far up the track the finger is. Below 3 % snaps to Off. A sideways swipe is left to the page.
+  let startY = null; let moved = false;
+  const level = (e) => {
+    const box = track.getBoundingClientRect();
+    const pct = Math.round((box.bottom - e.clientY) / box.height * 100);
+    return pct < 3 ? 0 : Math.min(100, pct);
+  };
+  track.addEventListener('pointerdown', (e) => { startY = e.clientY; moved = false; try { track.setPointerCapture(e.pointerId); } catch { /* fine without */ } });
+  track.addEventListener('pointermove', (e) => {
+    if (startY == null) return;
+    if (!moved && Math.abs(e.clientY - startY) < 6) return;
+    moved = true; dragRoom = r.id; f.classList.add('drag');
+    setRoomLevel(f, r, level(e));
+  });
+  const end = (e, tap) => {
+    if (startY == null) return;
+    if (tap && !moved) setRoomLevel(f, r, level(e)); // a tap on the track jumps there
+    startY = null; moved = false; dragRoom = null; f.classList.remove('drag');
+  };
+  track.addEventListener('pointerup', (e) => end(e, true));
+  track.addEventListener('pointercancel', (e) => end(e, false));
+  track.addEventListener('keydown', (e) => {
+    const step = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key];
+    if (!step) return;
+    e.preventDefault(); setRoomLevel(f, r, Math.min(100, Math.max(0, roomPct(r) + step)));
+  });
+  paintFader(f, r);
+  return f;
+}
+function renderLights() {
+  if (dragRoom != null) return; // never rebuild a fader under a finger
+  const faders = $('faders'); const msg = $('lightsMsg'); const keys = $('lightsKeys');
+  const showFaders = lightsState === 'ok' && rooms && rooms.length > 0;
+  faders.hidden = !showFaders; msg.hidden = showFaders; $('allOff').hidden = !showFaders;
+  paintCount();
+  if (showFaders) { faders.replaceChildren(...rooms.map(buildFader)); return; }
+  faders.replaceChildren(); keys.replaceChildren();
+  const hueApp = lightsPkg ? appKey(lightsPkg, 'key', icon('bulb', 20), 'Open the Hue app') : null;
+  const connect = (label) => el('button', { class: 'key on', type: 'button', onclick: openHueSheet }, label);
+  let text = '';
+  if (lightsState === 'browser') { text = 'The light faders work in the tablet app, where the hub can reach your Hue bridge over the home Wi-Fi.'; keys.append(...[hueApp].filter(Boolean)); }
+  else if (lightsState === 'unpaired') { text = lightsError || 'Connect your Hue bridge once and every room gets a fader here.'; keys.append(...[connect('Connect the bridge'), hueApp].filter(Boolean)); }
+  else if (lightsState === 'error') {
+    text = `The bridge did not answer (${lightsError}).`;
+    keys.append(...[el('button', { class: 'key on', type: 'button', onclick: loadLights }, 'Try again'), el('button', { class: 'key', type: 'button', onclick: openHueSheet }, 'Bridge address'), hueApp].filter(Boolean));
+  } else if (lightsState === 'ok') { text = 'The bridge has no rooms yet. Add rooms in the Hue app and they show up here.'; keys.append(...[hueApp].filter(Boolean)); }
+  else text = 'Asking the bridge for your rooms.';
+  $('lightsText').textContent = text;
+}
+async function allLightsOff() {
+  if (!rooms) return;
+  const now = Date.now();
+  for (const r of rooms) { r.on = false; holdUntil[r.id] = now + 5000; }
+  renderLights();
+  try { await hueCall('PUT', `/${hue.user}/groups/0/action`, { on: false }); }
+  catch (e) { for (const r of rooms) holdUntil[r.id] = 0; toast('The lights did not answer: ' + e.message, 5000); loadLights(); }
+}
+// Pairing: done once. Press the button on the bridge, then Connect; the bridge hands back a key for this tablet.
+function openHueSheet() {
+  $('hueIp').value = (hue && hue.ip) || store.get('hueIp', '') || '';
+  $('hueMsg').textContent = '';
+  if ($('settings').open) $('settings').close('cancel');
+  $('hueSheet').showModal();
+  if (!$('hueIp').value) findBridge();
+}
+async function findBridge() {
+  const msg = $('hueMsg'); msg.textContent = 'Looking for the bridge.';
+  try {
+    const r = await fetch('https://discovery.meethue.com/', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const list = await r.json();
+    const ips = (Array.isArray(list) ? list : []).map((b) => b && b.internalipaddress).filter(PC.isHomeIp);
+    if (!ips.length) throw new Error('none');
+    $('hueIp').value = ips[0];
+    msg.textContent = ips.length > 1 ? `Found ${ips.length} bridges. Using the first one, ${ips[0]}.` : `Found the bridge at ${ips[0]}.`;
+  } catch {
+    msg.textContent = 'Could not find it automatically. Type the bridge address here (the Hue app shows it in its bridge settings).';
+  }
+}
+async function pairBridge() {
+  const ip = $('hueIp').value.trim(); const msg = $('hueMsg');
+  if (!PC.isHomeIp(ip)) { msg.textContent = 'That does not look like a home network address. It should look like 192.168.1.20.'; return; }
+  if (!CAN_HUE) { msg.textContent = 'The bridge can only be connected from the tablet app.'; return; }
+  $('huePair').disabled = true; msg.textContent = 'Asking the bridge.';
+  try {
+    const r = await hueCall('POST', '', { devicetype: 'tablet_hub#tablet' }, ip);
+    const ok = Array.isArray(r) && r.find((x) => x && x.success && x.success.username);
+    if (!ok) throw new Error('the bridge sent something unexpected');
+    hue = { ip, user: String(ok.success.username) }; store.set('hue', hue); store.set('hueIp', ip);
+    rooms = null; lightsError = '';
+    $('hueSheet').close(); toast('Lights connected'); loadLights();
+  } catch (e) {
+    msg.textContent = e.type === 101 ? 'The bridge button was not pressed in time. Press it, then tap Connect again.' : `Could not connect: ${e.message}.`;
+  }
+  $('huePair').disabled = false;
+}
+function renderHueStatus() {
+  $('hueStatus').textContent = !CAN_HUE ? 'Light control works in the tablet app.' : hue ? `Connected to the bridge at ${hue.ip}.` : 'Not connected yet.';
+  $('hueForget').hidden = !hue; $('hueConnect').textContent = hue ? 'Connect again' : 'Connect the bridge';
+}
+function initLights() {
+  $('allOff').append(icon('power', 20), 'All off');
+  $('allOff').addEventListener('click', allLightsOff);
+  $('hueFind').addEventListener('click', findBridge);
+  $('hueForm').addEventListener('submit', (e) => { e.preventDefault(); pairBridge(); });
+  $('hueConnect').addEventListener('click', openHueSheet);
+  $('hueForget').addEventListener('click', () => {
+    hue = null; rooms = null; lightsError = ''; store.set('hue', null);
+    renderHueStatus(); loadLights(); toast('Bridge forgotten');
+  });
+  renderHueStatus();
+  // Other switches and apps change the lights too, so look again every 30 seconds while Today is showing.
+  setInterval(() => { if (page === 0 && !document.hidden && hue && dragRoom == null) loadLights(); }, 30000);
 }
 
 // ---------- Sheets and Settings ----------
 function openSettings() {
   const f = $('settingsForm');
-  for (const k of ['name', 'clientId', 'lat', 'lon', 'apps', 'home', 'presets', 'runs']) f.elements[k].value = S[k] || '';
-  f.elements.autoDim.checked = !!S.autoDim; f.elements.grain.checked = S.grain !== false;
+  for (const k of ['clientId', 'lat', 'lon', 'apps', 'home', 'presets', 'runs']) f.elements[k].value = S[k] || '';
+  f.elements.autoDim.checked = !!S.autoDim;
   for (const r of f.elements.units) r.checked = r.value === S.units;
+  renderHueStatus();
   $('settings').showModal();
 }
 function initSheets() {
-  $('openSettings').append(icon('sliders', 26));
+  $('openSettings').append(icon('sliders', 24));
   $('openSettings').addEventListener('click', openSettings);
   $('hubVersion').textContent = 'Tablet Hub ' + VERSION;
   $('settings').addEventListener('close', () => {
     if ($('settings').returnValue !== 'save') return;
     const f = $('settingsForm');
-    for (const k of ['name', 'lat', 'lon', 'apps', 'home', 'presets', 'runs']) S[k] = f.elements[k].value.trim();
-    S.autoDim = f.elements.autoDim.checked; S.grain = f.elements.grain.checked; S.units = f.elements.units.value;
+    for (const k of ['lat', 'lon', 'apps', 'home', 'presets', 'runs']) S[k] = f.elements[k].value.trim();
+    S.autoDim = f.elements.autoDim.checked; S.units = f.elements.units.value;
     S.clientId = CLIENT_ID;
     store.set('settings', S);
-    applyLook(); renderHome(); renderDock(); renderPresets(); renderRuns(); tickClock(true); loadWeather();
+    renderHome(); renderDock(); renderPresets(); renderRuns(); renderLights(); tickClock(true); loadWeather();
     toast('Saved');
   });
   $('signIn').addEventListener('click', () => signIn());
@@ -816,27 +1021,23 @@ function initSheets() {
     }, () => toast('Location was not allowed'));
   });
 
-  // The 7-day list and the full to-do list open from the print's headings.
+  // The 7-day list opens from the date; the full to-do list from its heading.
   const agenda = $('agendaSheet'); const todo = $('tasksSheet');
   $('openAgenda').addEventListener('click', () => agenda.showModal());
-  $('todayMore').addEventListener('click', () => agenda.showModal());
   $('openTasks').addEventListener('click', () => todo.showModal());
   $('todoMore').addEventListener('click', () => todo.showModal());
-  $('addTaskBtn').append(icon('plus', 24, 3));
+  $('addTaskBtn').append(icon('plus', 20, 2.6), 'Add');
   $('addTaskBtn').addEventListener('click', () => { todo.showModal(); $('newTask').focus(); });
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   // A tap on the dimmed area outside a sheet closes it (not Settings, so typed changes are not lost by a stray tap).
-  for (const d of [agenda, todo, $('drawer')]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  for (const d of [agenda, todo, $('drawer'), $('hueSheet')]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   $('addTaskForm').addEventListener('submit', (e) => {
     e.preventDefault(); const v = $('newTask').value.trim(); if (!v) return;
     $('newTask').value = ''; addTask(v);
   });
   $('taskList').addEventListener('change', (e) => { listId = e.target.value; store.set('taskList', listId); loadTasks(); });
-
-  // Tapping the edition number checks for new data now.
-  $('edition').addEventListener('click', () => { toast('Checking for new data'); refreshAll(); loadWeather(); checkForUpdate(true); });
   $('editRuns').addEventListener('click', openSettings);
-  $('playIcon').append(svg('0 0 100 100', 96, SWORD, { fill: 'currentColor' }));
+  $('playIcon').append(icon('sword', 72, 1.6));
 }
 
 // ---------- Android app extras: All apps drawer, Home/Back buttons ----------
@@ -868,7 +1069,7 @@ function renderDrawer() {
   }
 }
 function initNative() {
-  $('allApps').prepend(icon('grid', 24));
+  $('allApps').prepend(icon('grid', 22));
   $('allApps').addEventListener('click', openDrawer);
   $('drawerSearch').addEventListener('input', renderDrawer);
   $('drawerClose').addEventListener('click', () => $('drawer').close());
@@ -881,7 +1082,7 @@ function initNative() {
   });
   // Back button: close the top panel if one is open; otherwise do nothing (it's the home screen).
   window.addEventListener('hubback', () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); });
-  window.addEventListener('hubresume', () => { allApps = null; tickClock(true); checkForUpdate(); });
+  window.addEventListener('hubresume', () => { allApps = null; tickClock(true); checkForUpdate(); if (page === 0) loadLights(); });
   window.addEventListener('hubtoast', (e) => toast(e.detail));
 }
 
@@ -889,7 +1090,7 @@ function initNative() {
 // The hub is a home screen, and Android never closes a home screen, so without this the page would stay on
 // whatever version it first loaded. version.json is a tiny file that names the published version. When it
 // differs from the version running here, the hub fetches the new files and reloads itself.
-// It checks when you come back to the hub, every 30 minutes, and when you tap the edition number.
+// It checks when you come back to the hub, every 30 minutes, and when you tap the status in the top right corner.
 const CODE_FILES = ['./', 'index.html', 'styles.css', 'print-core.js', 'app.js', 'manifest.webmanifest'];
 let updateCheckedAt = 0;
 async function checkForUpdate(force) {
@@ -922,23 +1123,27 @@ async function refreshAll() {
   updateSync();
 }
 function start() {
-  applyLook(); fit(); initPages(); initSheets(); initNotes(); initBattery();
-  renderHome(); renderPresets(); renderTimers(); updateBadges();
-  renderWeather(store.get('weather'));   // also draws the clock, the dock and the runs
-  if (!S.lat || !S.lon) $('wxLine').textContent = 'Set a weather location in Settings.';
+  initRuler(); fit(); initPages(); initSheets(); initNotes(); initBattery(); initLights();
+  renderHome(); renderDock(); renderPresets(); renderTimers(); updateBadges();
+  renderWeather(store.get('weather'));   // also draws the clock, the ruler and the runs
+  loadLights();
   window.addEventListener('resize', fit);
   // Some browsers lay the keyboard over the page instead of resizing it; this catches that case.
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
     if (window.innerHeight === fitH) setKeyboard(isTyping() ? window.innerHeight - window.visualViewport.height : 0);
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitClock); // measure again once the poster font is in
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitClock(); renderTasks(); }); // measure again once the font is in
   setInterval(tickClock, 5000);          // only redraws when the minute changes
   setInterval(tickTimers, 1000);
   setInterval(updateBadges, 15000);
   loadWeather(); setInterval(loadWeather, 30 * 60000);
   refreshAll(); setInterval(() => (live() || NATIVE) && refreshAll(), 5 * 60000);
   // Refresh when you come back to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(true); renderTimers(); checkForUpdate(); if (live() || NATIVE) refreshAll(); else updateSync(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    tickClock(true); renderTimers(); checkForUpdate(); if (page === 0) loadLights();
+    if (live() || NATIVE) refreshAll(); else updateSync();
+  });
   if (NATIVE) initNative();
   announceUpdate(); setTimeout(checkForUpdate, 8000); setInterval(checkForUpdate, 30 * 60000);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
